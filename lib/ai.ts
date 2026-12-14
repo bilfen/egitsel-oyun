@@ -22,6 +22,8 @@ export interface DraftQuestion {
   correctOptionIndex: number;
   timeLimit: number;
   imagePrompt?: string;
+  /** Doğru cevabın nedeni — oyun içindeki bilgi kartında gösterilir. */
+  explanation?: string;
 }
 
 const difficultyHints: Record<Difficulty, string> = {
@@ -138,8 +140,9 @@ export async function generateQuestions(input: GenerateQuestionsInput): Promise<
     '- Yalnızca tek bir doğru cevap olmalı, çeldiriciler mantıklı ama yanlış olmalı.',
     '- Sorular kesin bilgiye dayanmalı; "şans", "tahmin" veya öznel ifade içermemeli.',
     '- Görsel gerektiren sorularda imagePrompt alanına İngilizce, kısa bir görsel istemi yaz.',
+    '- Her soruya explanation alanı ekle: doğru cevabın NEDEN doğru olduğunu öğrencinin anlayacağı 1-2 kısa cümleyle anlat. Cevabı tekrar etmekle kalma, kısa bir açıklama ver.',
     'Yanıtını SADECE şu JSON şemasıyla ver:',
-    '{"questions":[{"questionText":"...","options":["...","...","...","..."],"correctOptionIndex":0,"timeLimit":20,"imagePrompt":"..."}]}',
+    '{"questions":[{"questionText":"...","options":["...","...","...","..."],"correctOptionIndex":0,"timeLimit":20,"imagePrompt":"...","explanation":"..."}]}',
   ].join('\n');
 
   const userParts: string[] = [
@@ -189,6 +192,10 @@ export async function generateQuestions(input: GenerateQuestionsInput): Promise<
       correctOptionIndex: Number.isInteger(idx) && idx >= 0 && idx < 4 ? idx : 0,
       timeLimit: Math.min(60, Math.max(10, Number(raw.timeLimit) || 20)),
       imagePrompt: typeof raw.imagePrompt === 'string' ? raw.imagePrompt : undefined,
+      explanation:
+        typeof raw.explanation === 'string' && raw.explanation.trim().length > 0
+          ? raw.explanation.trim().slice(0, 400)
+          : undefined,
     };
   });
 }

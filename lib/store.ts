@@ -15,6 +15,8 @@ export interface CreateQuizInput {
     options: string[];
     correctOptionIndex: number;
     timeLimit: number;
+    explanation?: string | null;
+    hint?: string | null;
   }>;
 }
 
@@ -43,7 +45,9 @@ export interface DataStore {
   getPlayer(playerId: string): Promise<Player | null>;
   updatePlayer(
     playerId: string,
-    patch: Partial<Pick<Player, 'score' | 'correctCount' | 'streak' | 'bestStreak' | 'position3d' | 'answers'>>,
+    patch: Partial<
+      Pick<Player, 'score' | 'correctCount' | 'streak' | 'bestStreak' | 'position3d' | 'answers' | 'hints'>
+    >,
   ): Promise<void>;
 }
 
@@ -115,6 +119,8 @@ const memoryStore: DataStore = {
         options: q.options,
         correctOptionIndex: q.correctOptionIndex,
         timeLimit: q.timeLimit,
+        explanation: q.explanation ?? null,
+        hint: q.hint ?? null,
       })),
     );
 
@@ -168,6 +174,7 @@ const memoryStore: DataStore = {
       bestStreak: 0,
       position3d: { progress: 0, step: 0, energy: PLAY.maxEnergy, energyAt: Date.now() },
       answers: {},
+      hints: {},
       joinedAt: new Date().toISOString(),
     };
     db.players.set(player.id, player);
@@ -297,6 +304,8 @@ const postgresStore: DataStore = {
           options: tx.json(q.options),
           correct_option_index: q.correctOptionIndex,
           time_limit: q.timeLimit,
+          explanation: q.explanation ?? null,
+          hint: q.hint ?? null,
           sort_order: index,
         }));
         await tx`insert into public.questions ${tx(rows)}`;
@@ -445,6 +454,9 @@ const postgresStore: DataStore = {
     }
     if (patch.answers !== undefined) {
       await sql`update public.players set answers = ${sql.json(patch.answers)} where id = ${playerId}`;
+    }
+    if (patch.hints !== undefined) {
+      await sql`update public.players set hints = ${sql.json(patch.hints)} where id = ${playerId}`;
     }
   },
 };

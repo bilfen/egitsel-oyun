@@ -16,6 +16,8 @@ interface QuestionPayload {
   options?: unknown;
   correctOptionIndex?: number;
   timeLimit?: number;
+  explanation?: string;
+  hint?: string;
 }
 
 interface QuizPayload {
@@ -58,6 +60,8 @@ export async function POST(request: NextRequest) {
       options,
       correctOptionIndex: correct,
       timeLimit: Math.min(120, Math.max(5, Number(q.timeLimit) || 20)),
+      explanation: String(q.explanation ?? '').trim().slice(0, 400) || null,
+      hint: String(q.hint ?? '').trim().slice(0, 200) || null,
     };
   });
 

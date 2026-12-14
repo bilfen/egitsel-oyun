@@ -6,6 +6,7 @@ import { buildGameState } from '@/lib/game';
 import { calculateScore } from '@/lib/scoring';
 import { clearSessionCache, getQuizBundle } from '@/lib/gameCache';
 import {
+  LEARNING,
   PLAY,
   climbPosition,
   progressForStep,
@@ -154,16 +155,22 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
       }
 
       const correct = optionIndex === question.correctOptionIndex;
+      // İpucu isteyen oyuncu puan kesintisi öder ve hızlı cevap basamağı alamaz.
+      const usedHint = Boolean(player.hints?.[questionKey]);
       const { gained, nextStreak } = calculateScore({
         correct,
         elapsedMs,
         timeLimitSec: limitSec,
         currentStreak: player.streak,
       });
+      const finalGained = usedHint ? Math.max(0, gained - LEARNING.hintPenalty) : gained;
 
       // Doğru cevap büyük sıçrama, yanlış cevap basamak kaybı.
       const climb = refillEnergy(readClimb(player.position3d), now);
-      const reward = PLAY.stepsPerCorrect + (elapsedMs <= (limitSec * 1000) / 2 ? PLAY.fastStepBonus : 0);
+      const fast = elapsedMs <= (limitSec * 1000) / 2;
+      const reward =
+        PLAY.stepsPerCorrect +
+        (fast && !(usedHint && LEARNING.hintRemovesFastBonus) ? PLAY.fastStepBonus : 0);
       const nextStep = correct
         ? Math.min(PLAY.summitSteps, climb.step + reward)
         : Math.max(0, climb.step - PLAY.fallSteps);
@@ -171,7 +178,7 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         ? Math.min(PLAY.maxEnergy, climb.energy + PLAY.energyPerCorrect)
         : climb.energy;
 
-      const score = player.score + gained;
+      const score = player.score + finalGained;
       const answers = { ...player.answers, [questionKey]: optionIndex };
 
       await store.updatePlayer(player.id, {
@@ -192,7 +199,10 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
       return json({
         correct,
         correctOptionIndex: question.correctOptionIndex,
-        gained,
+        correctOption: question.options[question.correctOptionIndex] ?? '',
+        explanation: question.explanation ?? null,
+        usedHint,
+        gained: finalGained,
         score,
         streak: nextStreak,
         speedMs: elapsedMs,
@@ -201,6 +211,102 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         energy: nextEnergy,
         summit,
       });
+    }
+
+    /* ------------------------------ İpucu iste ------------------------------- */
+    case 'hint': {
+      if (session.status !== 'active') return errorJson('Oyun aktif değil.', 409);
+
+      const question = questions[session.currentQuestionIndex];
+      if (!question) return errorJson('Geçerli soru bulunamadı.', 409);
+
+      const player = body.playerId ? await store.getPlayer(body.playerId) : null;
+      if (!player || player.sessionId !== session.id) {
+        return errorJson('Oyuncu bulunamadı.', 404);
+      }
+
+      const questionKey = String(session.currentQuestionIndex);
+      if (player.answers[questionKey] !== undefined) {
+        return errorJson('Bu soruya cevap verdin, ipucu artık gerekmez.', 409);
+      }
+
+      // İki yanlış seçenek elenir. Seçim oyuncuya göre sabittir: aynı oyuncu
+      // ipucunu tekrar istemek zorunda kalmaz, sayfa yenilenince de aynı sonuç gelir.
+      const wrongIndexes = question.options
+        .map((_, index) => index)
+        .filter((index) => index !== question.correctOptionIndex);
+      const seed = `${player.id}:${questionKey}`;
+      let hash = 0;
+      for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+      const eliminated = [
+        wrongIndexes[hash % wrongIndexes.length],
+        wrongIndexes[(hash + 1) % wrongIndexes.length],
+      ];
+
+      const alreadyUsed = Boolean(player.hints?.[questionKey]);
+      if (!alreadyUsed) {
+        await store.updatePlayer(player.id, {
+          hints: { ...(player.hints ?? {}), [questionKey]: true },
+        });
+        clearSessionCache(session.id);
+      }
+
+      return json({
+        eliminated: [...new Set(eliminated)],
+        hint: question.hint ?? null,
+        penalty: LEARNING.hintPenalty,
+        alreadyUsed,
+      });
+    }
+
+    /* --------------------------- Tekrar turu (yanlışlar) ---------------------- */
+    case 'repeat': {
+      if (!isHost) return errorJson('Bu işlem için ev sahibi yetkisi gerekiyor.', 403);
+
+      const players = await store.getPlayers(session.id);
+      const missed = questions.filter((question, index) => {
+        const key = String(index);
+        return players.some((player) => {
+          const answer = player.answers[key];
+          return answer !== undefined && answer !== question.correctOptionIndex;
+        });
+      });
+
+      if (missed.length === 0) {
+        return errorJson('Tekrar edilecek yanlış yok: sınıf tüm soruları doğru bildi. 🎉', 409);
+      }
+
+      const { quiz } = await getQuizBundle(store, session.quizId);
+
+      try {
+        const created = await store.createQuizWithSession({
+          // Tekrar oyunu ayrı bir kopya test olarak açılır; demo öğretmeni kullanılır.
+          teacherEmail: 'tekrar@tubitak.local',
+          title: `Tekrar Turu · ${quiz?.title ?? 'Yarışma'}`,
+          subject: quiz?.subject ?? 'Genel',
+          difficulty: quiz?.difficulty ?? 'medium',
+          gameMode: session.gameMode,
+          questions: missed.map((question) => ({
+            questionText: question.questionText,
+            imageUrl: question.imageUrl,
+            options: question.options,
+            correctOptionIndex: question.correctOptionIndex,
+            timeLimit: question.timeLimit,
+            explanation: question.explanation ?? null,
+            hint: question.hint ?? null,
+          })),
+        });
+        return json({
+          pinCode: created.pinCode,
+          hostToken: created.hostToken,
+          questionCount: missed.length,
+        }, 201);
+      } catch (error) {
+        return errorJson(
+          error instanceof Error ? error.message : 'Tekrar turu açılamadı.',
+          500,
+        );
+      }
     }
 
     /* --------------------------- Parkur: zıplama ---------------------------- */

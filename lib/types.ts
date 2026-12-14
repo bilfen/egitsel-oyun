@@ -10,6 +10,10 @@ export interface Question {
   options: string[];
   correctOptionIndex: number;
   timeLimit: number;
+  /** Cevaptan sonra gösterilen "neden doğru?" bilgi kartı metni. */
+  explanation?: string | null;
+  /** Cevap vermeden önce istenebilen kısa ipucu. */
+  hint?: string | null;
 }
 
 export interface Quiz {
@@ -45,6 +49,8 @@ export interface Player {
   bestStreak: number;
   position3d: { progress: number; step: number; energy?: number; energyAt?: number };
   answers: Record<string, number>;
+  /** İpucu istenen sorular: {"0": true} — puan ve basamak hesabında kullanılır. */
+  hints?: Record<string, boolean>;
   joinedAt: string;
 }
 
@@ -52,6 +58,11 @@ export interface Player {
 export interface AnswerResult {
   correct: boolean;
   correctOptionIndex: number;
+  correctOption: string;
+  /** Doğru cevabın kısa açıklaması (yoksa null). */
+  explanation: string | null;
+  /** İpucu kullanıldı mı? Puan kesintisi bu bilgiye göre uygulanır. */
+  usedHint: boolean;
   gained: number;
   score: number;
   streak: number;
@@ -65,6 +76,8 @@ export interface PublicPlayer {
   score: number;
   streak: number;
   correctCount: number;
+  /** Kaç soruda ipucu istedi. */
+  hintCount: number;
   progress: number;
   /** Kuledeki basamak (0..summitSteps). */
   step: number;
@@ -94,11 +107,45 @@ export interface GameState {
   };
   players: PublicPlayer[];
   me: PublicPlayer | null;
-  reveal: { correctOptionIndex: number } | null;
+  /** Öğretmen ekranı için cevap anahtarı ve bilgi kartı. */
+  reveal: {
+    correctOptionIndex: number;
+    correctOption: string;
+    explanation: string | null;
+    answeredCount: number;
+    correctCount: number;
+  } | null;
+  /** Oyuncunun cevap verdiği soruda gördüğü bilgi kartı (sayfa yenilenince de kalır). */
+  answerReveal: {
+    correctOptionIndex: number;
+    correctOption: string;
+    explanation: string | null;
+    myAnswerIndex: number;
+  } | null;
   /** Oyun bittiğinde zirveye en yakın (kazanan) oyuncu. */
   winner: PublicPlayer | null;
   /** Tırmanma oyununun kuralları — arayüz aynı sabitleri gösterir. */
   play: { questionSeconds: number; summitSteps: number; maxEnergy: number };
+  /** Öğrenme katmanı: ipucu bedeli ve oyun sonu karnesi. */
+  learning: LearningState;
+}
+
+export interface LearningQuestionReport {
+  index: number;
+  text: string;
+  correctOptionIndex: number;
+  correctOption: string;
+  explanation: string | null;
+  answeredCount: number;
+  correctCount: number;
+  myAnswerIndex: number | null;
+  myCorrect: boolean | null;
+}
+
+export interface LearningState {
+  hintPenalty: number;
+  /** Yalnızca oyun bittiğinde dolar. */
+  report: LearningQuestionReport[];
 }
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {

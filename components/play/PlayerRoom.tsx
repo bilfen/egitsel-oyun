@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { GameScene } from '@/components/three/GameScene';
+import { KnowledgeCard } from '@/components/game/KnowledgeCard';
 import { useGameState } from '@/lib/useGameState';
 import { useCountdown } from '@/lib/useCountdown';
 import { getSkin } from '@/lib/skins';
 import { readJson } from '@/lib/readJson';
-import { PLAY, refillEnergy } from '@/lib/gameplay';
+import { LEARNING, MODE_GUIDE, PLAY, refillEnergy } from '@/lib/gameplay';
 import { GAME_MODE_LABELS, type AnswerResult } from '@/lib/types';
 
 interface StoredPlayer {
@@ -29,6 +30,8 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   const [hopBusy, setHopBusy] = useState(false);
   const [hopNotice, setHopNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [hint, setHint] = useState<{ eliminated: number[]; text: string | null } | null>(null);
+  const [hintBusy, setHintBusy] = useState(false);
 
   useEffect(() => {
     const raw = window.sessionStorage.getItem(`tubitak:player:${pin}`);
@@ -47,11 +50,12 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   const questionIndex = state?.session.currentQuestionIndex ?? -1;
   const status = state?.session.status ?? 'waiting';
 
-  // Yeni soruya geçildiğinde yerel cevap durumunu sıfırla.
+  // Yeni soruya geçildiğinde yerel cevap ve ipucu durumunu sıfırla.
   useEffect(() => {
     setAnswer(null);
     setChosenIndex(null);
     setAnswerError(null);
+    setHint(null);
   }, [questionIndex, status]);
 
   // Nefes göstergesi yalnızca dolarken canlı tutulur; doluyken gereksiz
@@ -158,6 +162,32 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hop, status]);
 
+  // İpucu: iki yanlış şık elenir, doğru cevap puanından küçük bir kesinti olur.
+  const askHint = useCallback(async () => {
+    if (!stored || hintBusy || answer || status !== 'active') return;
+    setHintBusy(true);
+    setAnswerError(null);
+    try {
+      const response = await fetch(`/api/games/${pin}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'hint', playerId: stored.playerId }),
+      });
+      const payload = await readJson<{
+        eliminated?: number[];
+        hint?: string | null;
+        penalty?: number;
+        error?: string;
+      }>(response);
+      if (!response.ok || !payload) throw new Error(payload?.error ?? 'İpucu alınamadı.');
+      setHint({ eliminated: payload.eliminated ?? [], text: payload.hint ?? null });
+    } catch (err) {
+      setAnswerError(err instanceof Error ? err.message : 'İpucu alınamadı.');
+    } finally {
+      setHintBusy(false);
+    }
+  }, [pin, stored, hintBusy, answer, status]);
+
   const submitAnswer = useCallback(
     async (optionIndex: number) => {
       if (!stored || sending) return;
@@ -222,7 +252,23 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
   const skin = getSkin(stored.skin);
   const rank = state.players.findIndex((player) => player.id === stored.playerId) + 1;
-  const answered = answer !== null;
+  // Sayfa yenilenince yerel cevap kaybolur; sunucudaki answerReveal cevabın verildiğini söyler.
+  const answered = answer !== null || state.answerReveal !== null;
+  const myAnswerIndex = chosenIndex ?? state.answerReveal?.myAnswerIndex ?? null;
+  // Bilgi kartı: cevap verdiyse yerel sonuç, sayfa yenilendiyse sunucudaki kayıt.
+  const reveal = answer
+    ? {
+        correctOptionIndex: answer.correctOptionIndex,
+        correctOption: answer.correctOption,
+        explanation: answer.explanation,
+        myAnswerIndex: chosenIndex,
+      }
+    : state.answerReveal;
+  const hintPenalty = state.learning?.hintPenalty ?? LEARNING.hintPenalty;
+  const report = state.learning?.report ?? [];
+  const myReport = report.filter((item) => item.myAnswerIndex !== null);
+  const myWrong = myReport.filter((item) => item.myCorrect === false).length;
+  const myRight = myReport.filter((item) => item.myCorrect === true).length;
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
@@ -300,14 +346,20 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
           <div className="card overflow-hidden p-0">
             <GameScene mode={state.session.gameMode} status="waiting" players={state.players} />
           </div>
-          <div className="card flex items-center justify-between">
-            <div>
-              <p className="text-sm font-bold">Öğretmenin başlatması bekleniyor…</p>
-              <p className="text-xs text-white/45">
-                {GAME_MODE_LABELS[state.session.gameMode]} · {state.players.length} oyuncu lobide
-              </p>
+          <div className="card">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-bold">Öğretmenin başlatması bekleniyor…</p>
+                <p className="text-xs text-white/45">
+                  {GAME_MODE_LABELS[state.session.gameMode]} · {state.players.length} oyuncu
+                  lobide
+                </p>
+              </div>
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-neon-lime" />
             </div>
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-neon-lime" />
+            <p className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-[11px] leading-relaxed text-white/55">
+              {MODE_GUIDE[state.session.gameMode].learn}
+            </p>
           </div>
         </section>
       )}
@@ -364,6 +416,9 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
               <span className="font-bold text-neon-pink">−3</span>. Zıplamak nefes harcar. Zirveye ilk
               ulaşan oyunu kazanır; yeni soru her {state.play.questionSeconds} saniyede gelir.
             </p>
+            <p className="mt-1.5 text-[11px] font-semibold text-neon-cyan/80">
+              {MODE_GUIDE[state.session.gameMode].rule}
+            </p>
             {hopNotice && (
               <p className="mt-1 text-[11px] font-semibold text-neon-amber">{hopNotice}</p>
             )}
@@ -403,10 +458,15 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
             <div className="mt-3 grid gap-2">
               {question.options.map((option, index) => {
-                const isCorrectOption = answer?.correctOptionIndex === index;
-                const isChosen = chosenIndex === index;
+                const isCorrectOption = reveal ? reveal.correctOptionIndex === index : false;
+                const isChosen = myAnswerIndex === index;
+
+                const isEliminated = Boolean(hint?.eliminated.includes(index)) && !answered;
 
                 let style = 'border-white/10 bg-space-900/50 text-white/80 hover:border-white/30';
+                if (isEliminated) {
+                  style = 'border-white/5 bg-space-900/20 text-white/25 line-through';
+                }
                 if (answered) {
                   if (isCorrectOption) {
                     style = 'border-neon-lime/70 bg-neon-lime/15 text-neon-lime font-bold';
@@ -421,7 +481,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
                   <button
                     key={index}
                     type="button"
-                    disabled={answered || sending || remaining === 0}
+                    disabled={answered || sending || remaining === 0 || isEliminated}
                     onClick={() => void submitAnswer(index)}
                     className={`rounded-xl border px-3.5 py-3 text-left text-sm transition ${style}`}
                   >
@@ -443,22 +503,60 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
               <p className="mt-3 text-xs font-semibold text-neon-pink">{answerError}</p>
             )}
 
-            {answer && (
-              <div
-                className={`mt-3 rounded-xl border p-3 text-sm ${
-                  answer.correct
-                    ? 'border-neon-lime/50 bg-neon-lime/10 text-neon-lime'
-                    : 'border-neon-pink/50 bg-neon-pink/10 text-neon-pink'
-                }`}
-              >
-                {answer.correct
-                  ? `Doğru! +${answer.gained} puan (${Math.round(answer.speedMs / 100) / 10} sn, seri ${answer.streak})`
-                  : 'Yanlış cevap. Seri sıfırlandı, sonraki soruda toparla!'}
+            {/* İpucu: yanlış iki şık elenir, karşılığında puan kesintisi olur. */}
+            {!answered && remaining > 0 && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+                {hint ? (
+                  <div className="text-[11px] leading-relaxed text-white/60">
+                    <p className="font-semibold text-neon-amber">
+                      💡 İki yanlış şık elendi. Doğru cevap puanından {hintPenalty} puan eksilir.
+                    </p>
+                    {hint.text && <p className="mt-1 text-white/70">{hint.text}</p>}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-secondary w-full text-xs"
+                    disabled={hintBusy}
+                    onClick={() => void askHint()}
+                  >
+                    {hintBusy ? 'İpucu hazırlanıyor…' : `💡 İpucu al · 2 yanlış şık elenir (−${hintPenalty} puan)`}
+                  </button>
+                )}
               </div>
             )}
 
+            {reveal && (
+              <KnowledgeCard
+                className="mt-3"
+                correctOptionIndex={reveal.correctOptionIndex}
+                correctOption={reveal.correctOption}
+                explanation={reveal.explanation}
+                fallback={
+                  myAnswerIndex !== null && myAnswerIndex !== reveal.correctOptionIndex
+                    ? 'Doğru cevabı aklında tut; bu soru tekrar turunda yeniden gelecek.'
+                    : null
+                }
+              >
+                {answer && (
+                  <p
+                    className={`mt-2 text-xs font-semibold ${
+                      answer.correct ? 'text-neon-lime' : 'text-neon-pink'
+                    }`}
+                  >
+                    {answer.correct
+                      ? `Doğru! +${answer.gained} puan · ${Math.round(answer.speedMs / 100) / 10} sn · seri ${answer.streak}`
+                      : 'Yanlış cevap. Seri sıfırlandı; bilgi kartını oku, tekrar turunda yeniden dene.'}
+                    {answer.usedHint && answer.correct ? ' · ipucu kullanıldı' : ''}
+                  </p>
+                )}
+              </KnowledgeCard>
+            )}
+
             {!answer && remaining === 0 && (
-              <p className="mt-3 text-xs font-semibold text-neon-amber">Süre doldu.</p>
+              <p className="mt-3 text-xs font-semibold text-neon-amber">
+                Süre doldu. Doğru cevabı oyun sonundaki öğrenme karnesinde göreceksin.
+              </p>
             )}
           </div>
 
@@ -473,6 +571,47 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
           <div className="card overflow-hidden p-0">
             <GameScene mode={state.session.gameMode} status="finished" players={state.players} />
           </div>
+
+          {myReport.length > 0 && (
+            <div className="card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-title">🧠 Öğrenme karnesi</p>
+                <span className="badge">
+                  {myRight} doğru · {myWrong} yanlış
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-white/45">
+                Kalıcı öğrenme için yanlışlarını buradan tekrar et. Öğretmen “Yanlışları Tekrar Et”
+                derse aynı sorular yeni bir turda geri gelir.
+              </p>
+              <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                {myReport.map((item) => (
+                  <li
+                    key={item.index}
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      item.myCorrect
+                        ? 'border-neon-lime/30 bg-neon-lime/[0.06]'
+                        : 'border-neon-pink/30 bg-neon-pink/[0.06]'
+                    }`}
+                  >
+                    <p className="font-semibold text-white/85">
+                      {item.myCorrect ? '✅' : '❌'} {item.text}
+                    </p>
+                    <p className="mt-1 text-white/60">
+                      Doğru cevap:{' '}
+                      <span className="font-semibold text-neon-lime">
+                        {['A', 'B', 'C', 'D'][item.correctOptionIndex]}) {item.correctOption}
+                      </span>
+                    </p>
+                    {item.explanation && (
+                      <p className="mt-1 leading-relaxed text-white/45">{item.explanation}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="card">
             {state.winner && (
               <div className="mb-3 rounded-xl border border-neon-amber/40 bg-neon-amber/10 p-3">

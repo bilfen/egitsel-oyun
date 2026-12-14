@@ -51,9 +51,16 @@ create table if not exists public.questions (
   options jsonb not null default '[]'::jsonb,
   correct_option_index integer not null default 0 check (correct_option_index >= 0),
   time_limit integer not null default 20 check (time_limit between 5 and 120),
+  -- Öğrenme katmanı: cevaptan sonra gösterilen kısa açıklama ve cevap öncesi ipucu
+  explanation text,
+  hint text,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+-- Eski kurulumlarda sütunlar eksikse ekle (betik tekrar çalıştırılabilir)
+alter table public.questions add column if not exists explanation text;
+alter table public.questions add column if not exists hint text;
 
 create index if not exists questions_quiz_idx on public.questions (quiz_id, sort_order);
 
@@ -90,8 +97,12 @@ create table if not exists public.players (
   position_3d jsonb not null default '{"progress":0,"step":0}'::jsonb,
   -- Verilen cevaplar: {"0": 2, "1": 0}  (soru indeksi -> seçenek indeksi)
   answers jsonb not null default '{}'::jsonb,
+  -- İpucu istenen sorular: {"0": true}  (puan kesintisi sunucuda uygulanır)
+  hints jsonb not null default '{}'::jsonb,
   joined_at timestamptz not null default now()
 );
+
+alter table public.players add column if not exists hints jsonb not null default '{}'::jsonb;
 
 create index if not exists players_session_idx on public.players (session_id, score desc);
 

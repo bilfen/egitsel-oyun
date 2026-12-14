@@ -2,16 +2,21 @@
 
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { GameScene } from '@/components/three/GameScene';
+import { KnowledgeCard } from '@/components/game/KnowledgeCard';
 import { useGameState } from '@/lib/useGameState';
 import { useCountdown } from '@/lib/useCountdown';
 import { GAME_MODE_LABELS } from '@/lib/types';
 import { readJson } from '@/lib/readJson';
 
 export function HostRoom({ pin, hostToken }: { pin: string; hostToken: string }) {
+  const router = useRouter();
   const { state, error, refresh } = useGameState(pin, { hostToken });
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [repeatBusy, setRepeatBusy] = useState(false);
+  const [repeatError, setRepeatError] = useState<string | null>(null);
 
   const question = state?.session.question ?? null;
   const remaining = useCountdown(
@@ -43,6 +48,34 @@ export function HostRoom({ pin, hostToken }: { pin: string; hostToken: string })
     [pin, hostToken, refresh],
   );
 
+  // Yanlışları tekrar et: sunucu yalnızca yanlış yapılan sorularla yeni bir
+  // oturum (yeni PIN) açar; böylece öğrenciler aynı soruları ikinci kez görür.
+  const startRepeat = useCallback(async () => {
+    setRepeatBusy(true);
+    setRepeatError(null);
+    try {
+      const response = await fetch(`/api/games/${pin}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'repeat', hostToken }),
+      });
+      const payload = await readJson<{
+        pinCode?: string;
+        hostToken?: string;
+        questionCount?: number;
+        error?: string;
+      }>(response);
+      if (!response.ok || !payload?.pinCode) {
+        throw new Error(payload?.error ?? 'Tekrar turu açılamadı.');
+      }
+      router.push(`/host/${payload.pinCode}?host=${payload.hostToken}`);
+    } catch (err) {
+      setRepeatError(err instanceof Error ? err.message : 'Tekrar turu açılamadı.');
+    } finally {
+      setRepeatBusy(false);
+    }
+  }, [pin, hostToken, router]);
+
   if (error && !state) {
     return (
       <main className="mx-auto max-w-lg px-5 py-20 text-center">
@@ -63,21 +96,26 @@ export function HostRoom({ pin, hostToken }: { pin: string; hostToken: string })
   const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}/play?pin=${pin}` : '';
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link href="/" className="text-xs font-semibold text-neon-cyan hover:underline">
+          <Link href="/" className="text-[11px] font-semibold text-neon-cyan hover:underline">
             ← Ana sayfa
           </Link>
-          <h1 className="mt-1 text-xl font-black">{session.title}</h1>
-          <p className="text-xs text-white/50">
-            {session.subject} · {GAME_MODE_LABELS[session.gameMode]} · {session.totalQuestions} soru ·{' '}
-            her {state.play.questionSeconds} sn yeni soru
+          <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.22em] text-white/35">
+            Canlı oyun · {GAME_MODE_LABELS[session.gameMode]}
+          </span>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            {session.title}
+          </h1>
+          <p className="mt-1 text-xs text-white/50">
+            {session.subject} · {session.totalQuestions} soru · her {state.play.questionSeconds} sn
+            yeni soru
           </p>
         </div>
 
-        <div className="rounded-2xl border border-neon-cyan/30 bg-neon-cyan/10 px-5 py-3 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-neon-cyan">Oyun PIN</p>
+        <div className="rounded-2xl border border-neon-cyan/30 bg-[linear-gradient(160deg,rgba(55,213,255,0.16),rgba(55,213,255,0.04))] px-5 py-3 text-center shadow-[0_18px_40px_-24px_rgba(55,213,255,0.9)]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neon-cyan">Oyun PIN</p>
           <p className="font-mono text-3xl font-black tracking-[0.35em] text-white">{pin}</p>
         </div>
       </header>
@@ -190,6 +228,20 @@ export function HostRoom({ pin, hostToken }: { pin: string; hostToken: string })
                 })}
               </div>
 
+              {state.reveal && (
+                <KnowledgeCard
+                  className="mt-3"
+                  correctOptionIndex={state.reveal.correctOptionIndex}
+                  correctOption={state.reveal.correctOption}
+                  explanation={state.reveal.explanation}
+                >
+                  <p className="mt-2 text-[11px] font-semibold text-white/50">
+                    Sınıf: {state.reveal.correctCount}/{state.reveal.answeredCount} doğru ·{' '}
+                    {Math.max(0, players.length - state.reveal.answeredCount)} cevap vermedi
+                  </p>
+                </KnowledgeCard>
+              )}
+
               <div className="mt-4 flex gap-2">
                 <button
                   type="button"
@@ -281,6 +333,24 @@ export function HostRoom({ pin, hostToken }: { pin: string; hostToken: string })
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              className="btn-secondary mt-4 w-full text-sm"
+              disabled={repeatBusy}
+              onClick={() => void startRepeat()}
+            >
+              {repeatBusy ? 'Tekrar turu açılıyor…' : '🔁 Yanlışları Tekrar Et (yeni tur)'}
+            </button>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-white/40">
+              Yalnızca yanlış cevaplanan sorularla yeni bir oyun açar. Öğrenciler yeni PIN ile
+              katılır ve aynı soruları ikinci kez görür.
+            </p>
+            {repeatError && (
+              <p className="mt-2 rounded-lg border border-neon-pink/40 bg-neon-pink/10 p-2 text-xs text-neon-pink">
+                {repeatError}
+              </p>
+            )}
+
             <div className="mt-4 flex gap-2">
               <Link href="/teacher" className="btn-primary flex-1">
                 Yeni Yarışma

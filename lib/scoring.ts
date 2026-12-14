@@ -8,7 +8,6 @@ export const SCORING = {
   /** Her ardışık doğru için eklenen puan (en fazla 5 seri sayılır). */
   streakBonusPerStep: 20,
   maxStreakSteps: 5,
-  secondsPerStep: 1.2,
 } as const;
 
 /**
@@ -49,6 +48,8 @@ export function mapQuestionRow(row: {
   options: unknown;
   correct_option_index: number;
   time_limit: number;
+  explanation?: string | null;
+  hint?: string | null;
 }): Question {
   return {
     id: row.id,
@@ -58,6 +59,8 @@ export function mapQuestionRow(row: {
     options: Array.isArray(row.options) ? (row.options as string[]) : [],
     correctOptionIndex: row.correct_option_index,
     timeLimit: row.time_limit,
+    explanation: row.explanation ?? null,
+    hint: row.hint ?? null,
   };
 }
 
@@ -72,6 +75,7 @@ export function mapPlayerRow(row: {
   best_streak: number;
   position_3d: unknown;
   answers: unknown;
+  hints?: unknown;
   joined_at: string;
 }): Player {
   const pos = (row.position_3d ?? {}) as {
@@ -96,6 +100,7 @@ export function mapPlayerRow(row: {
       ...(Number.isFinite(Number(pos.energyAt)) ? { energyAt: Number(pos.energyAt) } : {}),
     },
     answers: (row.answers ?? {}) as Record<string, number>,
+    hints: (row.hints ?? {}) as Record<string, boolean>,
     joinedAt: row.joined_at,
   };
 }

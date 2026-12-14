@@ -1,37 +1,36 @@
 import Link from 'next/link';
 import { KeybindMenu } from '@/components/settings/KeybindMenu';
+import { SiteHeader } from '@/components/ui/SiteHeader';
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/" className="text-xs font-semibold text-neon-cyan hover:underline">
-            ← Ana sayfa
+    <div className="min-h-dvh">
+      <SiteHeader
+        eyebrow="Oyun kontrolü"
+        title="Ayarlar"
+        subtitle="Tuş atamalarını ve fare hassasiyetini kendi oyun tarzına göre ayarla."
+        actions={
+          <Link href="/hesap" className="btn-secondary">
+            Hesabım
           </Link>
-          <h1 className="mt-1 text-3xl font-black">Ayarlar</h1>
-          <p className="mt-1 text-sm text-white/55">
-            Tuş atamalarını ve fare hassasiyetini kendi oyun tarzına göre ayarla.
-          </p>
+        }
+      />
+
+      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <KeybindMenu />
+
+          <section className="card h-fit">
+            <h2 className="section-title">Nasıl oynanır?</h2>
+            <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-white/55">
+              <li>• Oyun sahnesine tıkladığında fare kilidi açılır ve 1. şahıs bakış başlar.</li>
+              <li>• Fare ile etrafına bak, atadığın tuşlarla yürü, koş tuşuyla hızlan.</li>
+              <li>• ESC tuşu fare kilidini bırakır; sayfa normal kullanıma döner.</li>
+              <li>• Mobil cihazlarda fare kilidi olmadığı için sahne sabit açıdan görünür.</li>
+            </ul>
+          </section>
         </div>
-        <Link href="/hesap" className="btn-secondary">
-          Hesabım
-        </Link>
-      </header>
-
-      <div className="mt-6 space-y-4">
-        <KeybindMenu />
-
-        <section className="card">
-          <h2 className="text-sm font-bold text-white/80">Nasıl oynanır?</h2>
-          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-white/55">
-            <li>• Oyun sahnesine tıkladığında fare kilidi açılır ve 1. şahıs bakış başlar.</li>
-            <li>• Fare ile etrafına bak, atadığın tuşlarla yürü, koş tuşuyla hızlan.</li>
-            <li>• ESC tuşu fare kilidini bırakır; sayfa normal kullanıma döner.</li>
-            <li>• Mobil cihazlarda fare kilidi olmadığı için sahne sabit açıdan görünür.</li>
-          </ul>
-        </section>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

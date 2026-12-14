@@ -1,6 +1,6 @@
 import type { GameSession, GameState, Player, Question } from '@/lib/types';
 import { getStore, type DataStore } from '@/lib/store';
-import { PLAY, progressForStep, readClimb } from '@/lib/gameplay';
+import { LEARNING, PLAY, progressForStep, readClimb } from '@/lib/gameplay';
 import { clearSessionCache, getQuizBundle, getSessionSnapshot } from '@/lib/gameCache';
 
 export interface StateOptions {
@@ -18,6 +18,7 @@ export function toPublicPlayer(player: Player) {
     score: player.score,
     streak: player.streak,
     correctCount: player.correctCount,
+    hintCount: Object.keys(player.hints ?? {}).length,
     progress: progressForStep(climb.step),
     step: climb.step,
     summit: climb.step >= PLAY.summitSteps,
@@ -97,6 +98,42 @@ export async function buildGameState(
 
   const winnerPlayer = session.status === 'finished' ? pickWinner(players) : null;
 
+  // Öğrenme katmanı: cevap anahtarı yalnızca soruyu cevaplayan oyuncuya ve
+  // öğretmene gider; kimse cevaplamadan doğru şık görünmez.
+  const questionKey = String(session.currentQuestionIndex);
+  const currentAnswers = question
+    ? players
+        .map((player) => player.answers[questionKey])
+        .filter((value): value is number => typeof value === 'number')
+    : [];
+  const myAnswerIndex = me ? me.answers[questionKey] : undefined;
+
+  const learning: GameState['learning'] = {
+    hintPenalty: LEARNING.hintPenalty,
+    report:
+      session.status === 'finished'
+        ? questions.map((item, index) => {
+            const key = String(index);
+            const answered = players.filter((player) => player.answers[key] !== undefined);
+            const correct = answered.filter(
+              (player) => player.answers[key] === item.correctOptionIndex,
+            );
+            const mine = me?.answers[key];
+            return {
+              index,
+              text: item.questionText,
+              correctOptionIndex: item.correctOptionIndex,
+              correctOption: item.options[item.correctOptionIndex] ?? '',
+              explanation: item.explanation ?? null,
+              answeredCount: answered.length,
+              correctCount: correct.length,
+              myAnswerIndex: mine === undefined ? null : mine,
+              myCorrect: mine === undefined ? null : mine === item.correctOptionIndex,
+            };
+          })
+        : [],
+  };
+
   const state: GameState = {
     session: {
       id: session.id,
@@ -121,14 +158,34 @@ export async function buildGameState(
     },
     players: players.map(toPublicPlayer),
     me: me ? toPublicPlayer(me) : null,
-    // Doğru cevap yalnızca öğretmen (host token) tarafından görülebilir.
-    reveal: isHost && question ? { correctOptionIndex: question.correctOptionIndex } : null,
+    reveal:
+      isHost && question
+        ? {
+            correctOptionIndex: question.correctOptionIndex,
+            correctOption: question.options[question.correctOptionIndex] ?? '',
+            explanation: question.explanation ?? null,
+            answeredCount: currentAnswers.length,
+            correctCount: currentAnswers.filter(
+              (value) => value === question.correctOptionIndex,
+            ).length,
+          }
+        : null,
+    answerReveal:
+      question && myAnswerIndex !== undefined
+        ? {
+            correctOptionIndex: question.correctOptionIndex,
+            correctOption: question.options[question.correctOptionIndex] ?? '',
+            explanation: question.explanation ?? null,
+            myAnswerIndex,
+          }
+        : null,
     winner: winnerPlayer ? toPublicPlayer(winnerPlayer) : null,
     play: {
       questionSeconds: PLAY.questionSeconds,
       summitSteps: PLAY.summitSteps,
       maxEnergy: PLAY.maxEnergy,
     },
+    learning,
   };
 
   return { state, hostToken: session.hostToken };

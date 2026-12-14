@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { DIFFICULTY_LABELS, GAME_MODE_LABELS } from '@/lib/types';
 import type { Difficulty, GameMode } from '@/lib/types';
 import { ACCEPTED_DOCUMENT_TYPES, extractDocumentText } from '@/lib/extractText';
+import { BrandMark } from '@/components/ui/BrandMark';
 
 interface Draft {
   id: string;
@@ -15,6 +16,10 @@ interface Draft {
   timeLimit: number;
   imageUrl: string | null;
   imagePrompt: string;
+  /** Cevaptan sonra gösterilen bilgi kartı: doğru cevabın nedeni. */
+  explanation: string;
+  /** Cevap vermeden önce istenebilecek kısa ipucu. */
+  hint: string;
 }
 
 interface CatalogEntry {
@@ -48,6 +53,8 @@ function emptyQuestion(): Draft {
     timeLimit: 20,
     imageUrl: null,
     imagePrompt: '',
+    explanation: '',
+    hint: '',
   };
 }
 
@@ -172,6 +179,7 @@ export default function TeacherPage() {
         correctOptionIndex: number;
         timeLimit: number;
         imagePrompt?: string;
+        explanation?: string;
       }>).map((q) => ({
         id: crypto.randomUUID(),
         questionText: q.questionText,
@@ -180,6 +188,8 @@ export default function TeacherPage() {
         timeLimit: q.timeLimit,
         imageUrl: null,
         imagePrompt: q.imagePrompt ?? '',
+        explanation: q.explanation ?? '',
+        hint: '',
       }));
 
       setQuestions(generated);
@@ -288,6 +298,8 @@ export default function TeacherPage() {
               options: kept.map((option) => option.text),
               correctOptionIndex: correct < 0 ? 0 : correct,
               timeLimit: q.timeLimit,
+              explanation: q.explanation.trim(),
+              hint: q.hint.trim(),
             };
           }),
         }),
@@ -322,6 +334,8 @@ export default function TeacherPage() {
         correctOptionIndex: number;
         timeLimit: number;
         imageUrl?: string | null;
+        explanation?: string | null;
+        hint?: string | null;
       }>).map((q) => ({
         id: crypto.randomUUID(),
         questionText: q.questionText,
@@ -330,6 +344,8 @@ export default function TeacherPage() {
         timeLimit: q.timeLimit,
         imageUrl: q.imageUrl ?? null,
         imagePrompt: '',
+        explanation: q.explanation ?? '',
+        hint: q.hint ?? '',
       }));
 
       setQuestions(drafts);
@@ -375,25 +391,43 @@ export default function TeacherPage() {
   }, [catalog, catalogQuery, catalogSubject]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/" className="text-xs font-semibold text-neon-cyan hover:underline">
-            ← Ana sayfa
-          </Link>
-          <h1 className="mt-1 text-2xl font-black">Öğretmen Paneli</h1>
-          <p className="text-sm text-white/50">Yapay zekâ ile soru üret, 3D oyun modunu seç ve başlat.</p>
+    <div className="min-h-dvh">
+      <header className="glass-nav">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <BrandMark subtitle="Öğretmen paneli" />
+          <nav className="flex items-center gap-1">
+            <Link href="/oyunlar" className="nav-link hidden sm:inline-flex">
+              Oyunlar
+            </Link>
+            <Link href="/hesap" className="nav-link hidden sm:inline-flex">
+              Hesabım
+            </Link>
+            <Link href="/play" className="btn-primary px-3 py-2 text-xs">
+              Öğrenci girişi
+            </Link>
+          </nav>
         </div>
-        <div className="w-full max-w-xs">
-          <label className="label">Öğretmen e-postası (Pro kontrolü)</label>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="eyebrow">Yarışma stüdyosu</span>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">Öğretmen Paneli</h1>
+            <p className="mt-1 text-sm text-white/50">
+              Yapay zekâ ile soru üret, 3D oyun modunu seç ve yayına al.
+            </p>
+          </div>
+          <div className="w-full max-w-xs">
+            <label className="label">Öğretmen e-postası (Pro kontrolü)</label>
           <input
             className="input"
             value={teacherEmail}
             onChange={(event) => setTeacherEmail(event.target.value)}
-            placeholder="ogretmen@okul.k12.tr"
-          />
+              placeholder="ogretmen@okul.k12.tr"
+            />
+          </div>
         </div>
-      </header>
 
       {aiConfigured === false && (
         <div className="mt-5 rounded-xl border border-neon-amber/40 bg-neon-amber/10 p-3 text-sm text-neon-amber">
@@ -415,7 +449,8 @@ export default function TeacherPage() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[400px_1fr]">
+      {/* minmax(0,1fr): dar ekranda kartların iç genişliği sayfayı yana taşırmasın. */}
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[400px_1fr]">
         {/* ---------------------- Sol: üretici ayarları ---------------------- */}
         <section className="space-y-4">
           <div className="card space-y-4">
@@ -431,7 +466,7 @@ export default function TeacherPage() {
                 placeholder="Güneş Sistemi Bilgi Yarışması"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
               <div>
                 <label className="label">Ders / Konu</label>
                 <input
@@ -485,7 +520,7 @@ export default function TeacherPage() {
                 placeholder="Güneş Sistemi ve Gezegenler"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
               <div>
                 <label className="label">Soru sayısı</label>
                 <input
@@ -715,6 +750,30 @@ export default function TeacherPage() {
                   ))}
                 </div>
 
+                {/* Öğrenme katmanı: bilgi kartı ve ipucu metinleri */}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="label">Bilgi kartı · neden doğru?</label>
+                    <textarea
+                      className="input min-h-[62px] text-xs"
+                      value={question.explanation}
+                      onChange={(event) =>
+                        updateQuestion(question.id, { explanation: event.target.value })
+                      }
+                      placeholder="Örn: Su deniz seviyesinde 100 °C’de kaynar."
+                    />
+                  </div>
+                  <div>
+                    <label className="label">İpucu (isteğe bağlı)</label>
+                    <textarea
+                      className="input min-h-[62px] text-xs"
+                      value={question.hint}
+                      onChange={(event) => updateQuestion(question.id, { hint: event.target.value })}
+                      placeholder="Örn: Kaynama sıcaklığı 90 °C’den yüksektir."
+                    />
+                  </div>
+                </div>
+
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
                   <button
                     type="button"
@@ -783,7 +842,8 @@ export default function TeacherPage() {
             {saving ? 'Kaydediliyor…' : '🚀 Kaydet ve Oyunu Başlat'}
           </button>
         </section>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

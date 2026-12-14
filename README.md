@@ -35,6 +35,7 @@ supabase/schema.sql             Tablolar, RLS, Realtime, Storage bucket
 ```bash
 bun install
 cp .env.example .env      # Windows: copy .env.example .env
+bun run db:setup          # Supabase şemasını kur (DATABASE_URL doluysa)
 bun run dev               # http://localhost:3000
 ```
 
@@ -43,19 +44,28 @@ yeniden başlayınca oyun verileri sıfırlanır.
 
 ### 1. Supabase (proje: Tübitak)
 
-1. Supabase panelinde `Tübitak` projesini aç, **Database → Settings → Database password**
-   alanından güçlü bir şifre belirle. Bu şifreyi yalnızca yerel `.env` dosyasına yaz,
-   depoya veya rapora ekleme.
-2. **SQL Editor** içinde `supabase/schema.sql` dosyasının tamamını çalıştır. Bu betik:
-   - `users`, `quizzes`, `questions`, `game_sessions`, `players` tablolarını,
-   - RLS politikalarını (anon yalnızca lobi/skor okur ve cevap gönderemez — puanlama sunucuda),
-   - `players` + `game_sessions` için Realtime yayınını,
-   - `quiz-assets` Storage bucket'ını (10 MB, public okuma) oluşturur.
-3. **Project Settings → API** ekranından `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY` değerlerini `.env` dosyasına yaz.
-4. Doğrudan bağlantı için `.env` içindeki `DATABASE_URL` satırındaki `<project-ref>`
-   kısmını proje referansınla değiştir. Şifre Türkçe karakter içeriyorsa bağlantı
-   dizelerinde yüzde-kodlanmış hâlini kullan.
+Kurulum tek komuta indirildi: `bun run db:setup`
+
+1. Supabase panelinde `Tübitak` projesini aç, **Project Settings → Database** ekranından
+   bağlantı dizesini (URI) al. Şifreyi yalnızca yerel `.env` dosyasına yaz; depoya veya
+   rapora ekleme. Şifre Türkçe/özel karakter içeriyorsa adreste yüzde-kodlanmış hâlini kullan.
+2. `.env` içindeki `DATABASE_URL` satırına bu dizeyi yaz.
+3. `bun run db:setup` çalıştır. Betik sırayla şunları uygular:
+   - `supabase/schema.sql` → `users`, `quizzes`, `questions`, `game_sessions`, `players`,
+     RLS politikaları (anon yalnızca lobi/skor okur; puanlama sunucuda),
+     `players` + `game_sessions` için Realtime yayını, `quiz-assets` Storage bucket'ı,
+   - `supabase/accounts.sql` → `accounts` tablosu ve `players.account_id`,
+   - `supabase/custom-games.sql` → `custom_games` tablosu.
+   Sonunda tablo, RLS, Realtime ve bucket için kontrol listesi basar.
+4. Yalnızca bağlantıyı denemek için: `bun run db:check`
+   (`bun run db:setup -- --check` ile aynı). Adresi komuttan vermek için:
+   `bun run db:setup -- --url=postgresql://...`
+5. **Project Settings → API** ekranından `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY` değerlerini `.env` dosyasına yaz (Realtime ve görsel yükleme için).
+   Bu üç değer yoksa oyun bellek içi demo modunda çalışır.
+
+Betik tekrar çalıştırılabilir: tüm SQL dosyaları `if not exists` ile yazıldığı için
+mevcut veriyi silmez.
 
 ### 2. Yapay zekâ
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import type { ReactNode } from 'react';
 import { FirstPersonRig, type FirstPersonView } from './FirstPersonRig';
+import { SceneEnvironment } from './SceneEnvironment';
 
 interface SceneCanvasProps {
   children: ReactNode;
@@ -12,6 +13,8 @@ interface SceneCanvasProps {
   /** Verilirse sahne 1. şahıs bakış + WASD ile gezilir. */
   firstPerson?: FirstPersonView;
 }
+
+const BACKGROUND = '#05070f';
 
 /** Fare kilidi açıkken gösterilen ipucu. */
 function LookHint() {
@@ -27,8 +30,8 @@ function LookHint() {
   if (locked) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-      <span className="rounded-full bg-space-900/85 px-3 py-1 text-[11px] font-semibold text-white/80">
+    <div className="pointer-events-none absolute inset-x-0 bottom-2 hidden justify-center px-3 sm:flex">
+      <span className="rounded-full border border-white/10 bg-space-900/85 px-3 py-1 text-[11px] font-semibold text-white/80 backdrop-blur">
         🖱️ Sahneye tıkla → 1. şahıs bakış · WASD yürü · Shift koş · ESC çık
       </span>
     </div>
@@ -71,16 +74,37 @@ export function SceneCanvas({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <Canvas
-        camera={firstPerson ? { fov: 70 } : { position: cameraPosition, fov: 48 }}
-        dpr={[1, 1.8]}
+        camera={firstPerson ? { fov: 70 } : { position: cameraPosition, fov: 46 }}
+        dpr={[1, 2]}
+        shadows
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
-        <color attach="background" args={['#070b1d']} />
-        <fog attach="fog" args={['#070b1d', 12, 34]} />
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[6, 10, 6]} intensity={1.6} color="#ffffff" />
-        <pointLight position={[-6, 4, -4]} intensity={40} color="#ff2d92" distance={20} />
-        <pointLight position={[6, 3, 4]} intensity={30} color="#2de2ff" distance={20} />
+        <color attach="background" args={[BACKGROUND]} />
+        <fog attach="fog" args={[BACKGROUND, 14, 38]} />
+        <ambientLight intensity={0.5} />
+        <hemisphereLight args={['#9fd8ff', '#050a14', 0.65]} />
+        <directionalLight
+          position={[6, 12, 6]}
+          intensity={1.9}
+          color="#ffffff"
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-14}
+          shadow-camera-right={14}
+          shadow-camera-top={14}
+          shadow-camera-bottom={-14}
+        />
+        <spotLight
+          position={[0, 10, 0]}
+          angle={0.6}
+          penumbra={0.9}
+          intensity={40}
+          color="#bfeaff"
+          distance={26}
+        />
+        <pointLight position={[-6, 4, -4]} intensity={28} color="#8b7bff" distance={22} />
+        <pointLight position={[6, 3, 4]} intensity={26} color="#37d5ff" distance={22} />
+        <SceneEnvironment />
         {firstPerson ? <FirstPersonRig spawn={firstPerson.spawn} lookAt={firstPerson.lookAt} /> : null}
         {children}
       </Canvas>
