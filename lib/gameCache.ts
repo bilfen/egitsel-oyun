@@ -29,10 +29,18 @@ interface SessionSnapshot {
 const quizCache = new Map<string, QuizBundle>();
 const snapshotCache = new Map<string, SessionSnapshot>();
 
-/** Yazma işleminden sonra çağrılır; o oturumun anlık görüntüsünü geçersiz kılar. */
+/**
+ * Yazma işleminden sonra çağrılır; o oturumun anlık görüntüsünü geçersiz kılar.
+ * Önbellek PIN ile tutulduğu için kayıtlar oturum kimliğine göre taranarak silinir.
+ */
 export function clearSessionCache(sessionId?: string): void {
-  if (sessionId) snapshotCache.delete(sessionId);
-  else snapshotCache.clear();
+  if (!sessionId) {
+    snapshotCache.clear();
+    return;
+  }
+  for (const [pin, snapshot] of snapshotCache) {
+    if (snapshot.session.id === sessionId) snapshotCache.delete(pin);
+  }
 }
 
 /** Test değiştiğinde (ör. yeniden yükleme) soru önbelleğini temizler. */
