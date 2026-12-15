@@ -1,4 +1,6 @@
-# Tübitak — Yerli ve Millî 3D Eğitim Yarışması Platformu
+# Yörünge — Bil, yüksel, yıldız ol
+
+Yörünge, TÜBİTAK 2204-B kapsamında geliştirilmiş yerli ve millî 3D eğitsel bilgi yarışması platformudur.
 
 Öğretmenlerin soruları **CSV dosyasıyla** tek seferde yükleyip yarışma hazırladığı,
 öğrencilerin 6 haneli PIN ile lobiye girip **3D Kule Tırmanışı / Uzay Yarışı / Kale Savunması**

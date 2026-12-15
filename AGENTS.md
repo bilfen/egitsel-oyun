@@ -1,6 +1,6 @@
 # Proje notları
 
-TÜBİTAK Güneş Sistemi Bilgi Yarışması: Next.js 14 (App Router) + TypeScript + Tailwind.
+Yörünge (TÜBİTAK 2204-B) eğitsel bilgi yarışması: Next.js 14 (App Router) + TypeScript + Tailwind.
 Oyun durumu Supabase Postgres (`DATABASE_URL`) üzerinde tutulur; değişken yoksa bellek deposu devreye girer.
 
 ## Komutlar

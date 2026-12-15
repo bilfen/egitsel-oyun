@@ -1,5 +1,5 @@
 -- ============================================================================
---  Tübitak — Eğitim Yarışması Platformu
+--  Yörünge — Eğitsel Bilgi Yarışması Platformu
 --  Supabase (PostgreSQL) kurulum betiği
 --
 --  Kullanım:

@@ -16,9 +16,9 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: 'Tübitak — Yerli ve Millî Eğitsel Oyun Platformu',
+  title: 'Yörünge — Bil, yüksel, yıldız ol',
   description:
-    'Öğretmenlerin CSV ile dakikalar içinde yarışma hazırladığı, öğrencilerin 3D karakterlerle kule, yarış ve savunma modlarında yarıştığı yerli eğitsel oyun platformu.',
+    'Öğretmenlerin CSV ile dakikalar içinde yarışma hazırladığı, öğrencilerin 3D sahnelerde on farklı öğrenme modunda yarıştığı yerli eğitsel oyun platformu.',
 };
 
 export const viewport: Viewport = {

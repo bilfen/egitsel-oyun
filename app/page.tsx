@@ -67,7 +67,7 @@ export default function HomePage() {
           <div className="animate-fade-up">
             <span className="eyebrow">
               <span className="h-1.5 w-1.5 rounded-full bg-neon-amber shadow-[0_0_12px_2px_rgba(255,200,0,0.7)]" />
-              Yerli ve millî eğitsel oyun platformu
+              Yörünge · Bil, yüksel, yıldız ol
             </span>
 
             <h1 className="mt-5 text-[2.6rem] font-black leading-[1.05] tracking-tightest text-white sm:text-6xl">
@@ -340,7 +340,7 @@ export default function HomePage() {
 
       <footer className="border-t border-white/15">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-white/50 sm:px-8">
-          <span>TÜBİTAK 2204-B · Eğitsel Oyun Tasarımı · Next.js + React Three Fiber</span>
+          <span>Yörünge · Bil, yüksel, yıldız ol · TÜBİTAK 2204-B · Next.js + React Three Fiber</span>
           <span className="flex items-center gap-4">
             <Link href="/oyunlar" className="hover:text-neon-amber">
               Oyunlar
