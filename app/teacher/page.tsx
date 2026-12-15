@@ -176,7 +176,7 @@ export default function TeacherPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'tubitak-soru-sablonu.csv';
+    link.download = 'yorunge-soru-sablonu.csv';
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -410,7 +410,7 @@ export default function TeacherPage() {
                 className="input"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Güneş Sistemi Bilgi Yarışması"
+                placeholder="Yörünge Bilgi Yarışması"
               />
             </div>
             <div>
