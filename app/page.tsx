@@ -2,41 +2,13 @@ import Link from 'next/link';
 import { TestGameButtons } from '@/components/home/TestGameButtons';
 import { HeroScene } from '@/components/three/HeroScene';
 import { BrandMark } from '@/components/ui/BrandMark';
-import { GAME_MODE_LABELS } from '@/lib/types';
-import { LEARNING, MODE_GUIDE } from '@/lib/gameplay';
-
-const MODES = [
-  {
-    key: 'tower' as const,
-    index: '01',
-    icon: '🏗️',
-    title: 'Kule Tırmanışı',
-    description:
-      'Her doğru cevap ve hız, karakterini bir basamak yukarı taşır. Zirveye en hızlı ve doğru bilen ulaşır.',
-    accent: 'from-neon-amber/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-amber/60',
-  },
-  {
-    key: 'race' as const,
-    index: '02',
-    icon: '🚀',
-    title: 'Uzay Yarışı',
-    description:
-      'Doğru cevap sabit hız takviyesi verir, yanlış cevap yavaşlatır. Pistte bilgi konuşur.',
-    accent: 'from-neon-cyan/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-cyan/60',
-  },
-  {
-    key: 'defense' as const,
-    index: '03',
-    icon: '🏰',
-    title: 'Kale Savunması',
-    description:
-      'Doğru cevaplarla kendi adandaki kale bloklarını yükselt, en güçlü savunmayı kur.',
-    accent: 'from-neon-lime/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-lime/60',
-  },
-];
+import {
+  GAME_MODE_LIST,
+  REFERENCES,
+  RESEARCH_CARDS,
+  modeInfo,
+} from '@/lib/modes';
+import { LEARNING } from '@/lib/gameplay';
 
 const STEPS = [
   {
@@ -107,8 +79,9 @@ export default function HomePage() {
 
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/75">
               Öğretmen sorularını CSV dosyasıyla dakikalar içinde yükler. Öğrenciler PIN ile
-              lobiye girer, karakterini seçer ve kule tırmanışı, uzay yarışı ya da kale savunmasında
-              yarışır. Puanlama sunucuda yapılır; sonuçlar anlık yayınlanır.
+              lobiye girer, karakterini seçer ve on farklı öğrenme modundan birinde yarışır:
+              kule, yarış, kale, hızlı tur, zincir, bulmaca, dedektif, görev ve olimpiyat. Puanlama
+              sunucuda yapılır; sonuçlar anlık yayınlanır.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -127,7 +100,7 @@ export default function HomePage() {
             <div className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-white/15 pt-5">
               <div>
                 <p className="stat-label">Oyun modu</p>
-                <p className="stat-value">3</p>
+                <p className="stat-value">10</p>
               </div>
               <div>
                 <p className="stat-label">Katılım</p>
@@ -174,7 +147,7 @@ export default function HomePage() {
             <div>
               <span className="eyebrow">Oyun modları</span>
               <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
-                Aynı sorular, üç farklı yarış
+                Aynı sorular, on farklı öğrenme yarışı
               </h2>
             </div>
             <Link href="/oyunlar" className="text-xs font-bold text-neon-amber hover:underline">
@@ -182,33 +155,42 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {MODES.map((mode) => (
-              <article key={mode.key} className={`mode-tile group ${mode.ring} border-white/15`}>
-                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${mode.accent} opacity-70`} />
-                <div className="relative">
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xl">{mode.icon}</span>
-                    <span className="font-mono text-[11px] tracking-[0.3em] text-white/40">
-                      {mode.index}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-base font-extrabold text-white">{mode.title}</h3>
-                  <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-neon-amber/80">
-                    {GAME_MODE_LABELS[mode.key]}
-                  </p>
-                  <p className="mt-3 text-[13px] leading-relaxed text-white/70">{mode.description}</p>
-                  <div className="mt-3 rounded-xl border border-white/15 bg-space-900/50 p-2.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-neon-amber/85">
-                      Öğretici kural
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {GAME_MODE_LIST.map((entry) => {
+              const mode = modeInfo(entry.key);
+              return (
+                <article
+                  key={mode.key}
+                  className={`mode-tile group ${mode.ring} border-white/15`}
+                >
+                  <div
+                    className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${mode.accent} opacity-70`}
+                  />
+                  <div className="relative">
+                    <div className="flex items-center justify-between">
+                      <span className="text-2xl">{mode.icon}</span>
+                      <span className="font-mono text-[11px] tracking-[0.3em] text-white/40">
+                        {mode.index}
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-base font-extrabold text-white">{mode.label}</h3>
+                    <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-neon-amber/80">
+                      {mode.principle} · {mode.rules.questionSeconds} sn
                     </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-white/75">
-                      {MODE_GUIDE[mode.key].rule}
+                    <p className="mt-3 text-[13px] leading-relaxed text-white/70">{mode.tagline}</p>
+                    <div className="mt-3 rounded-xl border border-white/15 bg-space-900/50 p-2.5">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-neon-amber/85">
+                        Öğretici kural
+                      </p>
+                      <p className="mt-1 text-[12px] leading-relaxed text-white/75">{mode.rules.rule}</p>
+                    </div>
+                    <p className="mt-2 text-[11px] leading-relaxed text-white/45">
+                      🧠 {mode.rules.learn}
                     </p>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </section>
 
@@ -219,11 +201,11 @@ export default function HomePage() {
             Oyun değil, doğru cevaba götüren sistem
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">
-            Üç mod aynı öğrenme katmanını kullanır. Öğrenci takıldığında yönlendirilir, cevaptan
+            On mod aynı öğrenme katmanını kullanır. Öğrenci takıldığında yönlendirilir, cevaptan
             sonra nedenini okur, yanlışı oyunun sonunda yeniden görür.
           </p>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="card">
               <span className="text-xl" aria-hidden>
                 💡
@@ -254,7 +236,62 @@ export default function HomePage() {
                 öğrenciye kendi yanlışını ve doğrusunu gösterir.
               </p>
             </div>
+            <div className="card">
+              <span className="text-xl" aria-hidden>
+                📊
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-white">Gelişim karnesi ve sınıf raporu</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/70">
+                Öğrenci doğruluk, seri ve rozetleriyle kendi gelişimini görür. Öğretmen soru bazlı
+                doğruluk, en zor soru ve sınıf ortalamasını CSV olarak indirir.
+              </p>
+            </div>
           </div>
+        </section>
+
+        {/* ---------------------------- Bilimsel dayanak ---------------------------- */}
+        <section className="mt-20">
+          <span className="eyebrow">Bilimsel dayanak</span>
+          <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
+            Her kural bir araştırma bulgusuna dayanır
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">
+            Oyun mekanikleri süs değil; her biri öğrenme araştırmalarındaki bir ilkeyi uygular.
+          </p>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {RESEARCH_CARDS.map((card) => (
+              <div key={card.title} className="card">
+                <span className="text-xl" aria-hidden>
+                  {card.icon}
+                </span>
+                <h3 className="mt-3 text-base font-extrabold text-white">{card.title}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-white/70">{card.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <details className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <summary className="cursor-pointer text-xs font-bold text-neon-amber">
+              Kaynakça ({REFERENCES.length} çalışma)
+            </summary>
+            <ol className="mt-3 space-y-2 text-[11px] leading-relaxed text-white/55">
+              {REFERENCES.map((reference, index) => (
+                <li key={reference.url}>
+                  <span className="mr-1 font-mono text-white/35">{index + 1}.</span>
+                  {reference.text}{' '}
+                  <a
+                    href={reference.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-neon-cyan hover:underline"
+                  >
+                    doi ↗
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </details>
         </section>
 
         {/* ---------------------------- Akış ---------------------------- */}

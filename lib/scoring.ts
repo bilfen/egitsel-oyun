@@ -1,3 +1,4 @@
+import { isGameMode, modeRules } from '@/lib/modes';
 import type { Difficulty, GameMode, Player, Question } from '@/lib/types';
 
 /** Puanlama sabitleri — tamamen bilgi, hız ve seriye dayalıdır. */
@@ -10,17 +11,26 @@ export const SCORING = {
   maxStreakSteps: 5,
 } as const;
 
+export interface ScoreRules {
+  baseCorrect: number;
+  maxSpeedBonus: number;
+  streakBonusPerStep: number;
+  maxStreakSteps: number;
+}
+
 /**
  * Sunucu tarafı puanlama. Rastgelelik yoktur: aynı cevap + aynı süre
- * her zaman aynı puanı üretir.
+ * her zaman aynı puanı üretir. Kurallar verilmezse varsayılan SCORING kullanılır.
  */
 export function calculateScore(params: {
   correct: boolean;
   elapsedMs: number;
   timeLimitSec: number;
   currentStreak: number;
+  rules?: ScoreRules;
 }): { gained: number; streak: number; nextStreak: number } {
   const { correct, elapsedMs, timeLimitSec, currentStreak } = params;
+  const rules = params.rules ?? SCORING;
 
   if (!correct) {
     return { gained: 0, streak: currentStreak, nextStreak: 0 };
@@ -28,12 +38,12 @@ export function calculateScore(params: {
 
   const limitMs = Math.max(1, timeLimitSec * 1000);
   const remainingRatio = Math.max(0, Math.min(1, (limitMs - elapsedMs) / limitMs));
-  const speedBonus = Math.round(SCORING.maxSpeedBonus * remainingRatio);
-  const streakSteps = Math.min(currentStreak, SCORING.maxStreakSteps);
-  const streakBonus = streakSteps * SCORING.streakBonusPerStep;
+  const speedBonus = Math.round(rules.maxSpeedBonus * remainingRatio);
+  const streakSteps = Math.min(currentStreak, rules.maxStreakSteps);
+  const streakBonus = streakSteps * rules.streakBonusPerStep;
 
   return {
-    gained: SCORING.baseCorrect + speedBonus + streakBonus,
+    gained: rules.baseCorrect + speedBonus + streakBonus,
     streak: currentStreak + 1,
     nextStreak: currentStreak + 1,
   };
@@ -110,5 +120,10 @@ export function assertDifficulty(value: unknown): Difficulty {
 }
 
 export function assertGameMode(value: unknown): GameMode {
-  return value === 'tower' || value === 'race' || value === 'defense' ? value : 'tower';
+  return isGameMode(value) ? value : 'tower';
+}
+
+/** Bir modun puanlama kuralları. */
+export function scoreRulesFor(mode: GameMode | string | null | undefined): ScoreRules {
+  return modeRules(mode);
 }

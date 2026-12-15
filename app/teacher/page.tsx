@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DIFFICULTY_LABELS, GAME_MODE_LABELS } from '@/lib/types';
+import { DIFFICULTY_LABELS } from '@/lib/types';
+import { GAME_MODE_LIST, modeInfo } from '@/lib/modes';
 import type { Difficulty, GameMode } from '@/lib/types';
 import { buildCsvTemplate, parseQuizCsv } from '@/lib/csv';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -301,7 +302,7 @@ export default function TeacherPage() {
       setDifficulty(payload.difficulty as Difficulty);
       setMessage({
         type: 'info',
-        text: `“${payload.title}” yüklendi (${drafts.length} soru). Mod: ${GAME_MODE_LABELS[gameMode]}.`,
+        text: `“${payload.title}” yüklendi (${drafts.length} soru). Mod: ${modeInfo(gameMode).label}.`,
       });
 
       if (start) {
@@ -335,6 +336,8 @@ export default function TeacherPage() {
       return normalizeSearch(`${entry.title} ${entry.subject}`).includes(needle);
     });
   }, [catalog, catalogQuery, catalogSubject]);
+
+  const activeMode = modeInfo(gameMode);
 
   return (
     <div className="min-h-dvh">
@@ -393,7 +396,9 @@ export default function TeacherPage() {
         <section className="card mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="section-title">1 · Yarışma bilgileri</h2>
-            <span className="badge">Oyun modu: {GAME_MODE_LABELS[gameMode]}</span>
+            <span className="badge">
+              {activeMode.icon} Oyun modu: {activeMode.label}
+            </span>
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
             <div>
@@ -447,13 +452,34 @@ export default function TeacherPage() {
                 value={gameMode}
                 onChange={(event) => setGameMode(event.target.value as GameMode)}
               >
-                {Object.entries(GAME_MODE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+                {GAME_MODE_LIST.map((entry) => (
+                  <option key={entry.key} value={entry.key}>
+                    {entry.icon} {entry.label}
                   </option>
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-neon-cyan/25 bg-[linear-gradient(160deg,rgba(55,213,255,0.1),rgba(55,213,255,0.02))] p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-lg" aria-hidden>
+                {activeMode.icon}
+              </span>
+              <p className="text-sm font-extrabold text-white">{activeMode.label}</p>
+              <span className="badge">{activeMode.principle}</span>
+              <span className="text-[11px] font-semibold text-white/45">
+                {activeMode.rules.questionSeconds} sn · {activeMode.rules.unit} ·{' '}
+                {activeMode.rules.hintEnabled
+                  ? `ipucu −${activeMode.rules.hintPenalty} puan`
+                  : 'ipucu kapalı'}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-white/70">{activeMode.rules.rule}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/50">
+              🧠 {activeMode.evidence}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-white/50">{activeMode.rules.learn}</p>
           </div>
         </section>
 
@@ -697,7 +723,7 @@ export default function TeacherPage() {
             <span>
               <span className="section-title">📚 Hazır oyun kütüphanesi · {catalog.length}</span>
               <span className="mt-1 block text-xs text-white/65">
-                Hazır bir yarışmayı yükle. Seçili oyun modu: {GAME_MODE_LABELS[gameMode]}
+                Hazır bir yarışmayı yükle. Seçili oyun modu: {activeMode.icon} {activeMode.label}
               </span>
             </span>
             <span className="badge shrink-0">{showLibrary ? 'Kapat ▴' : 'Aç ▾'}</span>

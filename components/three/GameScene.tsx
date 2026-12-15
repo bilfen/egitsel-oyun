@@ -6,6 +6,7 @@ import { TowerClimbScene } from './TowerClimbScene';
 import { RaceScene } from './RaceScene';
 import { DefenseScene } from './DefenseScene';
 import { PodiumScene } from './PodiumScene';
+import { modeInfo } from '@/lib/modes';
 import type { GameMode, PublicPlayer, SessionStatus } from '@/lib/types';
 
 interface GameSceneProps {
@@ -23,7 +24,8 @@ export const GameScene = memo(function GameScene({ mode, status, players }: Game
   if (status === 'waiting') return <LobbyScene players={players} />;
   if (status === 'finished') return <PodiumScene players={players} />;
 
-  switch (mode) {
+  // On modun her biri mevcut 3B sahnelerden birini kullanır (lib/modes.ts).
+  switch (modeInfo(mode).rules.scene) {
     case 'race':
       return <RaceScene players={players} />;
     case 'defense':

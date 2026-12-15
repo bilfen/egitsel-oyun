@@ -1,5 +1,8 @@
+import { GAME_MODE_LIST, type GameMode } from '@/lib/modes';
+
+export type { GameMode };
+
 export type Difficulty = 'easy' | 'medium' | 'hard';
-export type GameMode = 'tower' | 'race' | 'defense';
 export type SessionStatus = 'waiting' | 'active' | 'finished';
 
 export interface Question {
@@ -75,13 +78,15 @@ export interface PublicPlayer {
   selectedSkin: string;
   score: number;
   streak: number;
+  /** En uzun doğru cevap serisi. */
+  bestStreak: number;
   correctCount: number;
   /** Kaç soruda ipucu istedi. */
   hintCount: number;
   progress: number;
-  /** Kuledeki basamak (0..summitSteps). */
+  /** Parkurdaki ilerleme adımı (0..summitSteps). */
   step: number;
-  /** Zirveye ulaştı mı? */
+  /** Zirve/hedef tamamlandı mı? */
   summit: boolean;
 }
 
@@ -122,9 +127,9 @@ export interface GameState {
     explanation: string | null;
     myAnswerIndex: number;
   } | null;
-  /** Oyun bittiğinde zirveye en yakın (kazanan) oyuncu. */
+  /** Oyun bittiğinde kazanan oyuncu. */
   winner: PublicPlayer | null;
-  /** Tırmanma oyununun kuralları — arayüz aynı sabitleri gösterir. */
+  /** Oyunun kuralları — arayüz aynı sabitleri gösterir. */
   play: { questionSeconds: number; summitSteps: number; maxEnergy: number };
   /** Öğrenme katmanı: ipucu bedeli ve oyun sonu karnesi. */
   learning: LearningState;
@@ -154,8 +159,6 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   hard: 'Zor',
 };
 
-export const GAME_MODE_LABELS: Record<GameMode, string> = {
-  tower: '3D Kule Tırmanışı',
-  race: '3D Uzay Pist Yarışı',
-  defense: '3D Kale Savunması',
-};
+export const GAME_MODE_LABELS = Object.fromEntries(
+  GAME_MODE_LIST.map((mode) => [mode.key, `${mode.icon} ${mode.label}`]),
+) as Record<GameMode, string>;

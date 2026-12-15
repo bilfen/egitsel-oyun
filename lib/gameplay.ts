@@ -9,6 +9,8 @@
  * Bu dosya sunucu ve tarayıcı tarafında birlikte kullanılır; Node API'si yok.
  */
 
+import { GAME_MODES, type GameMode, type ModeRules } from '@/lib/modes';
+
 export const PLAY = {
   /** Her sorunun ekranda kaldığı süre — yeni soru otomatik gelir. */
   questionSeconds: 15,
@@ -31,38 +33,60 @@ export const PLAY = {
 } as const;
 
 /**
- * Her modun öğretici kuralı.
+ * Her modun öğretici kuralı — tek kaynak lib/modes.ts.
  *
- * Oyun, soruyu doğru cevaplamayı kazandırır: mod farkı yalnızca doğru cevabın
- * sahnede nasıl bir karşılığı olduğunu değiştirir. Metinler arayüzde
- * (ana sayfa, oyuncu odası, öğretmen paneli) aynı yerden okunur.
+ * Oyun, soruyu doğru cevaplamayı kazandırır: mod farkı kuralı, süreyi ve
+ * sahnedeki ilerlemeyi değiştirir. Metinler arayüzde (ana sayfa, oyuncu odası,
+ * öğretmen paneli) aynı yerden okunur.
  */
-export const MODE_GUIDE = {
-  tower: {
-    icon: '🏗️',
-    name: 'Kule Tırmanışı',
-    focus: 'Basamak basamak konu bilgisi',
-    rule: 'Her doğru cevap +8 basamak, yanlış cevap −3 basamak.',
-    learn:
-      'Kule, konunun basamakları gibi çalışır: doğru bildiğin her bilgi seni bir üst basamağa taşır. Yanlışta kartı oku, aynı soru tekrar turunda geri gelir.',
-  },
-  race: {
-    icon: '🚀',
-    name: 'Uzay Pist Yarışı',
-    focus: 'Hız değil, doğru bilgi yarışı',
-    rule: 'Doğru cevap turbo verir, yanlış cevap yakıt kaybettirir.',
-    learn:
-      'Pistte hız puan değil bilgi kazandırır: doğru cevap seni ileri taşır. Emin değilsen ipucu al, sonra doğru cevabı öğren.',
-  },
-  defense: {
-    icon: '🏰',
-    name: 'Kale Savunması',
-    focus: 'Doğru cevapla güçlenen kale',
-    rule: 'Her doğru cevap kalene blok ekler, yanlış cevap blok kaybettirir.',
-    learn:
-      'Kaleyi ayakta tutan şey doğru cevaplardır. Yanlış yaptığın soruyu bilgi kartından tekrar ederek kaleni yeniden güçlendir.',
-  },
-} as const;
+export interface ModeGuideEntry {
+  icon: string;
+  name: string;
+  focus: string;
+  rule: string;
+  learn: string;
+}
+
+export const MODE_GUIDE = Object.fromEntries(
+  Object.values(GAME_MODES).map((mode) => [
+    mode.key,
+    {
+      icon: mode.icon,
+      name: mode.label,
+      focus: mode.focus,
+      rule: mode.rules.rule,
+      learn: mode.rules.learn,
+    },
+  ]),
+) as Record<GameMode, ModeGuideEntry>;
+
+/** Bir modun kuralları (bilinmeyen modda kule kuralları). */
+export function rulesFor(mode: GameMode | string | null | undefined): ModeRules {
+  return GAME_MODES[(mode as GameMode) ?? 'tower']?.rules ?? GAME_MODES.tower.rules;
+}
+
+/** Bir modun soru süresi (saniye). */
+export function modeSeconds(mode: GameMode | string | null | undefined): number {
+  return rulesFor(mode).questionSeconds;
+}
+
+/**
+ * Modun kuralına göre sıralama: zirve yarışında önce adım, diğer modlarda önce
+ * puan; eşitlikte doğru sayısı ve adım karşılaştırılır. Sıralamayı sunucudaki
+ * kazanan seçimiyle aynı kurallara bağlar.
+ */
+export function sortPlayersForMode<
+  T extends { step: number; score: number; correctCount: number },
+>(players: T[], mode: GameMode | string | null | undefined): T[] {
+  const rules = rulesFor(mode);
+  return [...players].sort((a, b) => {
+    if (rules.raceToSummit && b.step !== a.step) return b.step - a.step;
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+    return b.step - a.step;
+  });
+}
+
 
 /** Öğrenme katmanının ortak kuralları. */
 export const LEARNING = {

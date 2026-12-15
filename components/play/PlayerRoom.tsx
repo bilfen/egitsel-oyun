@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { GameScene } from '@/components/three/GameScene';
 import { KnowledgeCard } from '@/components/game/KnowledgeCard';
@@ -8,8 +8,10 @@ import { useGameState } from '@/lib/useGameState';
 import { useCountdown } from '@/lib/useCountdown';
 import { getSkin } from '@/lib/skins';
 import { readJson } from '@/lib/readJson';
-import { LEARNING, MODE_GUIDE, PLAY, refillEnergy } from '@/lib/gameplay';
-import { GAME_MODE_LABELS, type AnswerResult } from '@/lib/types';
+import { LEARNING, PLAY, modeSeconds, refillEnergy, rulesFor, sortPlayersForMode } from '@/lib/gameplay';
+import { badgesFor, modeInfo } from '@/lib/modes';
+import { readProgress, saveGameResult, type SaveSummary, type SavedGameResult } from '@/lib/progress';
+import type { AnswerResult } from '@/lib/types';
 
 interface StoredPlayer {
   playerId: string;
@@ -35,6 +37,9 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   const [now, setNow] = useState(() => Date.now());
   const [hint, setHint] = useState<{ eliminated: number[]; text: string | null } | null>(null);
   const [hintBusy, setHintBusy] = useState(false);
+  const [record, setRecord] = useState<SaveSummary | null>(null);
+  const [history, setHistory] = useState<SavedGameResult[]>([]);
+  const savedGameRef = useRef<string | null>(null);
 
   useEffect(() => {
     const raw = window.sessionStorage.getItem(`tubitak:player:${pin}`);
@@ -52,6 +57,30 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
   const questionIndex = state?.session.currentQuestionIndex ?? -1;
   const status = state?.session.status ?? 'waiting';
+  const rules = rulesFor(state?.session.gameMode);
+  const hopEnabled = rules.hopEnabled;
+
+  // Oyun bittiğinde sonucu kişisel gelişim kaydına yaz (aynı oyun için bir kez).
+  useEffect(() => {
+    if (!state || state.session.status !== 'finished' || !state.me) return;
+    if (savedGameRef.current === state.session.id) return;
+    savedGameRef.current = state.session.id;
+    const mine = state.learning.report.filter((item) => item.myAnswerIndex !== null);
+    const entry: SavedGameResult = {
+      gameId: state.session.id,
+      mode: state.session.gameMode,
+      title: state.session.title,
+      subject: state.session.subject,
+      score: state.me.score,
+      correct: mine.filter((item) => item.myCorrect === true).length,
+      answered: mine.length,
+      total: state.session.totalQuestions,
+      bestStreak: state.me.bestStreak,
+      date: new Date().toISOString(),
+    };
+    setRecord(saveGameResult(entry));
+    setHistory(readProgress());
+  }, [state]);
 
   // Yeni soruya geçildiğinde yerel cevap ve ipucu durumunu sıfırla.
   useEffect(() => {
@@ -106,7 +135,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   const question = state?.session.question ?? null;
   const remaining = useCountdown(
     status === 'active' ? state?.session.questionStartedAt ?? null : null,
-    question?.timeLimit ?? PLAY.questionSeconds,
+    question?.timeLimit ?? (state ? modeSeconds(state.session.gameMode) : PLAY.questionSeconds),
   );
 
   const summitSteps = state?.play?.summitSteps ?? PLAY.summitSteps;
@@ -116,15 +145,15 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
   // Nefes dolarken 500 ms'de bir sayaç çalışır; dolunca zamanlayıcı durur.
   useEffect(() => {
-    if (status !== 'active' || !climb) return;
+    if (status !== 'active' || !climb || !hopEnabled) return;
     if (refillEnergy(climb, Date.now()).energy >= maxEnergy) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [status, climb, maxEnergy]);
+  }, [status, climb, maxEnergy, hopEnabled]);
 
-  // Parkur: zıpla — basamak kazan, nefes harca.
+  // Parkur: zıpla — basamak kazan, nefes harca (yalnızca zıplama açık modlarda).
   const hop = useCallback(async () => {
-    if (!stored || hopBusy || status !== 'active') return;
+    if (!rules.hopEnabled || !stored || hopBusy || status !== 'active') return;
     if (energy < 1) {
       setHopNotice('Nefes doluyor… biraz bekle.');
       return;
@@ -152,18 +181,18 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
     } finally {
       setHopBusy(false);
     }
-  }, [pin, stored, hopBusy, status, energy, step]);
+  }, [pin, stored, hopBusy, status, energy, step, rules]);
 
   // Boşluk tuşu da zıplatır (telefonda büyük düğme).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || status !== 'active') return;
+      if (!hopEnabled || event.code !== 'Space' || status !== 'active') return;
       event.preventDefault();
       void hop();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hop, status]);
+  }, [hop, status, hopEnabled]);
 
   // İpucu: iki yanlış şık elenir, doğru cevap puanından küçük bir kesinti olur.
   const askHint = useCallback(async () => {
@@ -254,7 +283,9 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   }
 
   const skin = getSkin(stored.skin);
-  const rank = state.players.findIndex((player) => player.id === stored.playerId) + 1;
+  const mode = modeInfo(state.session.gameMode);
+  const rankedPlayers = sortPlayersForMode(state.players, state.session.gameMode);
+  const rank = rankedPlayers.findIndex((player) => player.id === stored.playerId) + 1;
   // Sayfa yenilenince yerel cevap kaybolur; sunucudaki answerReveal cevabın verildiğini söyler.
   const answered = answer !== null || state.answerReveal !== null;
   const myAnswerIndex = chosenIndex ?? state.answerReveal?.myAnswerIndex ?? null;
@@ -272,6 +303,15 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
   const myReport = report.filter((item) => item.myAnswerIndex !== null);
   const myWrong = myReport.filter((item) => item.myCorrect === false).length;
   const myRight = myReport.filter((item) => item.myCorrect === true).length;
+  const accuracy = myReport.length > 0 ? Math.round((myRight / myReport.length) * 100) : 0;
+  const myBadges = badgesFor({
+    answered: myReport.length,
+    correct: myRight,
+    bestStreak: state.me?.bestStreak ?? 0,
+    hintCount: state.me?.hintCount ?? 0,
+    rank,
+  });
+  const recentGames = history.slice(-5).reverse();
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
@@ -289,7 +329,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
         </div>
         <div className="flex items-center gap-4 text-right">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Basamak</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">{rules.unit}</p>
             <p className="font-mono text-xl font-black text-neon-lime">
               {state.me?.step ?? 0}
               <span className="text-xs text-white/35">/{summitSteps}</span>
@@ -354,14 +394,16 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
               <div>
                 <p className="text-sm font-bold">Öğretmenin başlatması bekleniyor…</p>
                 <p className="text-xs text-white/45">
-                  {GAME_MODE_LABELS[state.session.gameMode]} · {state.players.length} oyuncu
-                  lobide
+                  {mode.icon} {mode.label} · {state.players.length} oyuncu lobide
                 </p>
               </div>
               <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-neon-lime" />
             </div>
             <p className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-[11px] leading-relaxed text-white/55">
-              {MODE_GUIDE[state.session.gameMode].learn}
+              {rules.learn}
+            </p>
+            <p className="mt-2 text-[11px] font-semibold text-neon-cyan/80">
+              🧠 {mode.principle} · {rules.rule}
             </p>
           </div>
         </section>
@@ -376,10 +418,10 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
           <div className="card">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold uppercase tracking-widest text-white/45">
-                🏔️ Parkur · Kule Tırmanışı
+                {mode.icon} {rules.trackLabel}
               </p>
               <p className="font-mono text-sm font-black text-neon-cyan">
-                {step} / {summitSteps} basamak
+                {step} / {summitSteps} {rules.unit}
               </p>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full bg-white/10">
@@ -388,39 +430,41 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
                 style={{ width: `${Math.max(2, (step / summitSteps) * 100)}%` }}
               />
               <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[9px]" aria-hidden>
-                🚩
+                {rules.raceToSummit ? '🚩' : '🎯'}
               </span>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Nefes</p>
-                <div className="mt-1 flex gap-1">
-                  {Array.from({ length: maxEnergy }, (_, index) => (
-                    <span
-                      key={index}
-                      className={`h-2.5 w-6 rounded-sm transition-colors ${
-                        index < energy ? 'bg-neon-lime' : 'bg-white/15'
-                      }`}
-                    />
-                  ))}
+            {hopEnabled ? (
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Nefes</p>
+                  <div className="mt-1 flex gap-1">
+                    {Array.from({ length: maxEnergy }, (_, index) => (
+                      <span
+                        key={index}
+                        className={`h-2.5 w-6 rounded-sm transition-colors ${
+                          index < energy ? 'bg-neon-lime' : 'bg-white/15'
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn-primary px-5 py-2.5 text-sm"
+                  disabled={hopBusy || energy < 1}
+                  onClick={() => void hop()}
+                >
+                  ⬆️ {rules.hopLabel} {energy >= 1 ? '(Boşluk)' : ''}
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn-primary px-5 py-2.5 text-sm"
-                disabled={hopBusy || energy < 1}
-                onClick={() => void hop()}
-              >
-                🦘 Zıpla {energy >= 1 ? '(Boşluk)' : ''}
-              </button>
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-white/40">
-              Doğru cevap <span className="font-bold text-neon-lime">+8 basamak</span>, yanlış cevap{' '}
-              <span className="font-bold text-neon-pink">−3</span>. Zıplamak nefes harcar. Zirveye ilk
-              ulaşan oyunu kazanır; yeni soru her {state.play.questionSeconds} saniyede gelir.
-            </p>
+            ) : (
+              <p className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-white/50">
+                Bu modda ilerleme yalnızca doğru cevaplarla gelir; zıplama yoktur.
+              </p>
+            )}
+            <p className="mt-2 text-[11px] leading-relaxed text-white/45">{rules.rule}</p>
             <p className="mt-1.5 text-[11px] font-semibold text-neon-cyan/80">
-              {MODE_GUIDE[state.session.gameMode].rule}
+              🧠 {mode.principle} · Her soru {state.play.questionSeconds} saniye
             </p>
             {hopNotice && (
               <p className="mt-1 text-[11px] font-semibold text-neon-amber">{hopNotice}</p>
@@ -511,7 +555,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
             )}
 
             {/* İpucu: yanlış iki şık elenir, karşılığında puan kesintisi olur. */}
-            {!answered && remaining > 0 && (
+            {!answered && remaining > 0 && rules.hintEnabled && (
               <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
                 {hint ? (
                   <div className="text-[11px] leading-relaxed text-white/60">
@@ -531,6 +575,11 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
                   </button>
                 )}
               </div>
+            )}
+            {!answered && remaining > 0 && !rules.hintEnabled && (
+              <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-white/45">
+                💡 Bu modda ipucu kapalı: soruyu kendi bilginle yanıtla.
+              </p>
             )}
 
             {reveal && (
@@ -569,6 +618,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
           <p className="text-center text-[11px] text-white/40">
             Sıralaman: {rank > 0 ? `${rank}. / ${state.players.length}` : '-'} · Seri: {state.me?.streak ?? 0}
+            {' '}· {rules.unit}: {step}
           </p>
         </section>
       )}
@@ -578,6 +628,92 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
           <div className="card overflow-hidden p-0">
             <GameScene mode={state.session.gameMode} status="finished" players={state.players} />
           </div>
+
+          {myReport.length > 0 && (
+            <div className="card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-title">📈 Gelişim karnesi</p>
+                <span className="badge">
+                  {mode.icon} {mode.label} · {myRight} doğru · {myWrong} yanlış
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl border border-neon-cyan/25 bg-neon-cyan/[0.07] px-2 py-2">
+                  <p className="font-mono text-lg font-black text-neon-cyan">%{accuracy}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Doğruluk</p>
+                </div>
+                <div className="rounded-xl border border-neon-lime/25 bg-neon-lime/[0.07] px-2 py-2">
+                  <p className="font-mono text-lg font-black text-neon-lime">
+                    {myRight}/{myReport.length}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Cevap</p>
+                </div>
+                <div className="rounded-xl border border-neon-amber/25 bg-neon-amber/[0.07] px-2 py-2">
+                  <p className="font-mono text-lg font-black text-neon-amber">
+                    {state.me?.bestStreak ?? 0}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">En iyi seri</p>
+                </div>
+              </div>
+              {record && (
+                <p
+                  className={`mt-3 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    record.isRecord
+                      ? 'border-neon-amber/40 bg-neon-amber/10 text-neon-amber'
+                      : 'border-white/10 bg-white/[0.03] text-white/60'
+                  }`}
+                >
+                  {record.isRecord
+                    ? `🎉 Yeni kişisel rekor: ${record.personalBest} puan! (önceki: ${record.previousBest})`
+                    : `Kişisel en iyin: ${record.personalBest} puan`}
+                  <span className="ml-1 text-white/40">
+                    · Bu cihazdaki {record.gamesPlayed}. oyunun
+                  </span>
+                </p>
+              )}
+              {myBadges.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {myBadges.map((badge) => (
+                    <span
+                      key={badge.label}
+                      title={badge.detail}
+                      className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white/80"
+                    >
+                      {badge.icon} {badge.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {recentGames.length > 1 && (
+                <div className="mt-3">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">
+                    Son oyunlar
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {recentGames.map((game) => {
+                      const gameMode = modeInfo(game.mode);
+                      return (
+                        <li
+                          key={`${game.gameId}-${game.date}`}
+                          className="flex items-center justify-between rounded-lg bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/55"
+                        >
+                          <span className="truncate">
+                            {gameMode.icon} {game.title}
+                          </span>
+                          <span className="ml-2 shrink-0 font-mono font-bold text-neon-cyan">
+                            {game.score} puan
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              <p className="mt-3 text-[11px] leading-relaxed text-white/40">
+                Bu karne bu cihazda saklanır; öğretmen sınıf raporunu ayrıca görebilir.
+              </p>
+            </div>
+          )}
 
           {myReport.length > 0 && (
             <div className="card">
@@ -624,12 +760,13 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
               <div className="mb-3 rounded-xl border border-neon-amber/40 bg-neon-amber/10 p-3">
                 <p className="text-sm font-black text-neon-amber">
                   🏆 {state.winner.nickname}{' '}
-                  {state.winner.summit
+                  {rules.raceToSummit && state.winner.summit
                     ? 'zirveye ulaştı ve oyunu kazandı!'
-                    : 'kulede en yüksekte bitirip oyunu kazandı!'}
+                    : 'en yüksek puanla oyunu kazandı!'}
                 </p>
                 <p className="mt-0.5 text-[11px] text-white/50">
-                  {state.winner.step} basamak · {state.winner.score} puan
+                  {state.winner.score} puan · {state.winner.step} {rules.unit} ·{' '}
+                  {state.winner.correctCount} doğru cevap
                 </p>
               </div>
             )}
@@ -637,7 +774,7 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
               Oyun bitti! {rank > 0 ? `Sıralaman: ${rank}. / ${state.players.length}` : ''}
             </p>
             <ul className="mt-3 space-y-1.5">
-              {state.players.slice(0, 10).map((player, index) => (
+              {rankedPlayers.slice(0, 10).map((player, index) => (
                 <li
                   key={player.id}
                   className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-sm ${
@@ -648,8 +785,9 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
                     <span className="mr-2 text-white/40">{index + 1}.</span>
                     {player.nickname}
                   </span>
-                  <span className="text-[11px] text-white/40">{player.step} basamak · </span>
-                  <span className="font-mono font-bold text-neon-cyan">{player.score}</span>
+                  <span className="text-[11px] text-white/40">
+                    {player.score} puan · {player.step} {rules.unit}
+                  </span>
                 </li>
               ))}
             </ul>

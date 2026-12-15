@@ -12,6 +12,7 @@ import {
   progressForStep,
   readClimb,
   refillEnergy,
+  rulesFor,
 } from '@/lib/gameplay';
 import type { SessionStatus } from '@/lib/types';
 
@@ -145,8 +146,9 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         return errorJson('Geçersiz seçenek.', 400);
       }
 
+      const rules = rulesFor(session.gameMode);
       const now = Date.now();
-      const limitSec = PLAY.questionSeconds;
+      const limitSec = rules.questionSeconds;
       const startedAt = session.questionStartedAt ? new Date(session.questionStartedAt).getTime() : now;
       const elapsedMs = Math.max(0, now - startedAt);
       const graceMs = 1200;
@@ -162,18 +164,19 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         elapsedMs,
         timeLimitSec: limitSec,
         currentStreak: player.streak,
+        rules,
       });
-      const finalGained = usedHint ? Math.max(0, gained - LEARNING.hintPenalty) : gained;
+      const finalGained = usedHint ? Math.max(0, gained - rules.hintPenalty) : gained;
 
-      // Doğru cevap büyük sıçrama, yanlış cevap basamak kaybı.
+      // Doğru cevap büyük sıçrama, yanlış cevap modun kuralına göre gerileme.
       const climb = refillEnergy(readClimb(player.position3d), now);
       const fast = elapsedMs <= (limitSec * 1000) / 2;
       const reward =
-        PLAY.stepsPerCorrect +
-        (fast && !(usedHint && LEARNING.hintRemovesFastBonus) ? PLAY.fastStepBonus : 0);
+        rules.stepsCorrect +
+        (fast && !(usedHint && LEARNING.hintRemovesFastBonus) ? rules.fastBonus : 0);
       const nextStep = correct
         ? Math.min(PLAY.summitSteps, climb.step + reward)
-        : Math.max(0, climb.step - PLAY.fallSteps);
+        : Math.max(0, climb.step - rules.fallSteps);
       const nextEnergy = correct
         ? Math.min(PLAY.maxEnergy, climb.energy + PLAY.energyPerCorrect)
         : climb.energy;
@@ -190,7 +193,8 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         position3d: climbPosition({ step: nextStep, energy: nextEnergy, energyAt: now }),
       });
 
-      const summit = nextStep >= PLAY.summitSteps;
+      const reached = nextStep >= PLAY.summitSteps;
+      const summit = reached && rules.raceToSummit;
       if (summit) {
         await store.updateSession(session.id, { status: 'finished' as SessionStatus });
       }
@@ -225,6 +229,11 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         return errorJson('Oyuncu bulunamadı.', 404);
       }
 
+      const rules = rulesFor(session.gameMode);
+      if (!rules.hintEnabled) {
+        return errorJson('Bu modda ipucu kapalı: soruyu kendi bilginle yanıtla.', 409);
+      }
+
       const questionKey = String(session.currentQuestionIndex);
       if (player.answers[questionKey] !== undefined) {
         return errorJson('Bu soruya cevap verdin, ipucu artık gerekmez.', 409);
@@ -254,7 +263,7 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
       return json({
         eliminated: [...new Set(eliminated)],
         hint: question.hint ?? null,
-        penalty: LEARNING.hintPenalty,
+        penalty: rules.hintPenalty,
         alreadyUsed,
       });
     }
@@ -313,6 +322,11 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
     case 'hop': {
       if (session.status !== 'active') return errorJson('Oyun aktif değil.', 409);
 
+      const hopRules = rulesFor(session.gameMode);
+      if (!hopRules.hopEnabled) {
+        return errorJson('Bu modda zıplama kapalı: ilerleme yalnızca doğru cevaplarla gelir.', 409);
+      }
+
       const player = body.playerId ? await store.getPlayer(body.playerId) : null;
       if (!player || player.sessionId !== session.id) {
         return errorJson('Oyuncu bulunamadı.', 404);
@@ -331,7 +345,7 @@ export async function POST(request: NextRequest, { params }: { params: { pin: st
         position3d: climbPosition({ step: nextStep, energy, energyAt: now }),
       });
 
-      const summit = nextStep >= PLAY.summitSteps;
+      const summit = nextStep >= PLAY.summitSteps && hopRules.raceToSummit;
       if (summit) {
         await store.updateSession(session.id, { status: 'finished' as SessionStatus });
       }

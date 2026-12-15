@@ -1,6 +1,6 @@
 import type { GameSession, GameState, Player, Question } from '@/lib/types';
 import { getStore, type DataStore } from '@/lib/store';
-import { LEARNING, PLAY, progressForStep, readClimb } from '@/lib/gameplay';
+import { PLAY, progressForStep, readClimb, rulesFor } from '@/lib/gameplay';
 import { clearSessionCache, getQuizBundle, getSessionSnapshot } from '@/lib/gameCache';
 
 export interface StateOptions {
@@ -17,6 +17,7 @@ export function toPublicPlayer(player: Player) {
     selectedSkin: player.selectedSkin,
     score: player.score,
     streak: player.streak,
+    bestStreak: player.bestStreak,
     correctCount: player.correctCount,
     hintCount: Object.keys(player.hints ?? {}).length,
     progress: progressForStep(climb.step),
@@ -26,7 +27,7 @@ export function toPublicPlayer(player: Player) {
 }
 
 /**
- * Soruları zamanla otomatik ilerletir: her soru PLAY.questionSeconds saniye
+ * Soruları zamanla otomatik ilerletir: her soru modun belirlediği süre kadar
  * ekranda kalır, sonra sıradaki gelir. Hesaplama mutlak olduğu için aynı anda
  * gelen istekler aynı sonucu üretir; çift ilerleme olmaz.
  */
@@ -42,7 +43,7 @@ async function advanceOnSchedule(
   const started = new Date(session.questionStartedAt).getTime();
   if (!Number.isFinite(started)) return session;
 
-  const perQuestionMs = PLAY.questionSeconds * 1000;
+  const perQuestionMs = rulesFor(session.gameMode).questionSeconds * 1000;
   const due = Math.floor((Date.now() - started) / perQuestionMs);
   if (due < 1) return session;
 
@@ -62,13 +63,21 @@ async function advanceOnSchedule(
   return { ...session, currentQuestionIndex: target, questionStartedAt: nextStartedAt };
 }
 
-/** Zirveye en yakın, eşitlikte en yüksek puanlı oyuncu. */
-function pickWinner(players: Player[]): Player | null {
+/**
+ * Modun kazananını seçer: zirve yarışında en yüksek adım (eşitlikte puan),
+ * diğer modlarda en yüksek puan (eşitlikte doğru sayısı, sonra adım).
+ */
+function pickWinner(players: Player[], mode: GameSession['gameMode']): Player | null {
   if (players.length === 0) return null;
+  const rules = rulesFor(mode);
   return [...players].sort((a, b) => {
-    const stepDiff = readClimb(b.position3d).step - readClimb(a.position3d).step;
-    if (stepDiff !== 0) return stepDiff;
-    return b.score - a.score;
+    if (rules.raceToSummit) {
+      const stepDiff = readClimb(b.position3d).step - readClimb(a.position3d).step;
+      if (stepDiff !== 0) return stepDiff;
+    }
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+    return readClimb(b.position3d).step - readClimb(a.position3d).step;
   })[0];
 }
 
@@ -96,7 +105,8 @@ export async function buildGameState(
     ? (players.find((p) => p.id === options.playerId) ?? null)
     : null;
 
-  const winnerPlayer = session.status === 'finished' ? pickWinner(players) : null;
+  const winnerPlayer = session.status === 'finished' ? pickWinner(players, session.gameMode) : null;
+  const rules = rulesFor(session.gameMode);
 
   // Öğrenme katmanı: cevap anahtarı yalnızca soruyu cevaplayan oyuncuya ve
   // öğretmene gider; kimse cevaplamadan doğru şık görünmez.
@@ -109,7 +119,7 @@ export async function buildGameState(
   const myAnswerIndex = me ? me.answers[questionKey] : undefined;
 
   const learning: GameState['learning'] = {
-    hintPenalty: LEARNING.hintPenalty,
+    hintPenalty: rules.hintPenalty,
     report:
       session.status === 'finished'
         ? questions.map((item, index) => {
@@ -151,8 +161,8 @@ export async function buildGameState(
             text: question.questionText,
             imageUrl: question.imageUrl,
             options: question.options,
-            // Soru süresi oyun kuralından gelir: her 15 saniyede yeni soru.
-            timeLimit: PLAY.questionSeconds,
+            // Soru süresi modun kuralından gelir.
+            timeLimit: rules.questionSeconds,
           }
         : null,
     },
@@ -181,7 +191,7 @@ export async function buildGameState(
         : null,
     winner: winnerPlayer ? toPublicPlayer(winnerPlayer) : null,
     play: {
-      questionSeconds: PLAY.questionSeconds,
+      questionSeconds: rules.questionSeconds,
       summitSteps: PLAY.summitSteps,
       maxEnergy: PLAY.maxEnergy,
     },
