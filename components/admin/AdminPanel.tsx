@@ -127,72 +127,78 @@ export function AdminPanel({
         {overview.accounts.length === 0 ? (
           <p className="mt-3 text-sm text-white/45">Henüz hesap yok.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-widest text-white/40">
-                <tr>
-                  <th className="pb-2 pr-3">Takma ad</th>
-                  <th className="pb-2 pr-3">E-posta</th>
-                  <th className="pb-2 pr-3">Rol</th>
-                  <th className="pb-2 pr-3 text-right">Puan</th>
-                  <th className="pb-2 pr-3 text-right">Yıldız</th>
-                  <th className="pb-2 pr-3 text-right">Test</th>
-                  <th className="pb-2">İşlem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.accounts.map((account) => {
-                  const draft = drafts[account.id] ?? account.role;
-                  const dirty = draft !== account.role;
-                  return (
-                    <tr key={account.id} className="border-t border-white/10 text-white/80">
-                      <td className="py-2 pr-3 font-semibold text-white">
+          <div className="mt-3 grid gap-3">
+            {overview.accounts.map((account) => {
+              const draft = drafts[account.id] ?? account.role;
+              const dirty = draft !== account.role;
+              return (
+                <article
+                  key={account.id}
+                  className="rounded-xl border border-white/10 bg-space-900/50 p-3 text-sm text-white/80"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold text-white">
                         {account.displayName}
                         {account.id === currentAccountId && (
                           <span className="ml-2 text-[10px] text-neon-cyan">(sen)</span>
                         )}
-                      </td>
-                      <td className="py-2 pr-3 text-xs text-white/55">{account.email}</td>
-                      <td className="py-2 pr-3">
-                        <select
-                          className="input py-1 text-xs"
-                          aria-label={`${account.displayName} rolü`}
-                          value={draft}
-                          disabled={account.id === currentAccountId || busyId === account.id}
-                          onChange={(event) =>
-                            setDrafts((current) => ({
-                              ...current,
-                              [account.id]: event.target.value,
-                            }))
-                          }
-                        >
-                          {['student', 'teacher', 'admin'].map((role) => (
-                            <option key={role} value={role}>
-                              {ROLE_LABEL[role]}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-2 pr-3 text-right font-mono">{account.points}</td>
-                      <td className="py-2 pr-3 text-right font-mono">{account.stars}</td>
-                      <td className="py-2 pr-3 text-right font-mono">{account.testsSolved}</td>
-                      <td className="py-2">
-                        {dirty && (
-                          <button
-                            type="button"
-                            className="btn-primary px-2 py-1 text-[11px]"
-                            disabled={busyId === account.id}
-                            onClick={() => void saveRole(account.id)}
-                          >
-                            {busyId === account.id ? '…' : 'Kaydet'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </p>
+                      <p className="break-all text-xs text-white/55">{account.email}</p>
+                    </div>
+                  </div>
+
+                  <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div>
+                      <dt className="text-[10px] uppercase tracking-widest text-white/40">Puan</dt>
+                      <dd className="font-mono font-semibold">{account.points}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] uppercase tracking-widest text-white/40">Yıldız</dt>
+                      <dd className="font-mono font-semibold">{account.stars}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] uppercase tracking-widest text-white/40">Test</dt>
+                      <dd className="font-mono font-semibold">{account.testsSolved}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <label className="text-[11px] uppercase tracking-widest text-white/40" htmlFor={`role-${account.id}`}>
+                      Rol
+                    </label>
+                    <select
+                      id={`role-${account.id}`}
+                      className="input min-w-0 flex-1 py-1 text-xs"
+                      value={draft}
+                      disabled={account.id === currentAccountId || busyId === account.id}
+                      onChange={(event) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [account.id]: event.target.value,
+                        }))
+                      }
+                    >
+                      {['student', 'teacher', 'admin'].map((role) => (
+                        <option key={role} value={role}>
+                          {ROLE_LABEL[role]}
+                        </option>
+                      ))}
+                    </select>
+                    {dirty && (
+                      <button
+                        type="button"
+                        className="btn-primary px-3 py-1 text-[11px]"
+                        disabled={busyId === account.id}
+                        onClick={() => void saveRole(account.id)}
+                      >
+                        {busyId === account.id ? '…' : 'Kaydet'}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
