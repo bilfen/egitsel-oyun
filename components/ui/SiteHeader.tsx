@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { BrandMark } from './BrandMark';
 
 const NAV = [
+  { href: '/testler', label: 'Testler' },
+  { href: '/siralama', label: 'Sıralama' },
   { href: '/oyunlar', label: 'Oyunlar' },
   { href: '/hesap', label: 'Hesabım' },
   { href: '/ayarlar', label: 'Ayarlar' },
@@ -24,7 +26,7 @@ export function SiteHeader({ title, subtitle, eyebrow, actions }: SiteHeaderProp
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <BrandMark />
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             {NAV.map((item) => (
               <Link key={item.href} href={item.href} className="nav-link">
                 {item.label}

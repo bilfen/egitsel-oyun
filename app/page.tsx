@@ -35,7 +35,13 @@ export default function HomePage() {
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-3 sm:px-8">
           <BrandMark />
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
+            <Link href="/testler" className="nav-link">
+              Testler
+            </Link>
+            <Link href="/siralama" className="nav-link">
+              Sıralama
+            </Link>
             <Link href="/oyunlar" className="nav-link">
               Oyunlar
             </Link>
@@ -51,8 +57,8 @@ export default function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link href="/teacher" className="btn-secondary hidden sm:inline-flex">
-              Yarışma Oluştur
+            <Link href="/kayit" className="btn-secondary hidden sm:inline-flex">
+              Kayıt Ol
             </Link>
             <Link href="/play" className="btn-primary">
               Oyuna Katıl
@@ -90,6 +96,9 @@ export default function HomePage() {
               </Link>
               <Link href="/play" className="btn-secondary px-6 py-3 text-[15px]">
                 6 haneli PIN ile katıl
+              </Link>
+              <Link href="/testler" className="btn-secondary px-6 py-3 text-[15px]">
+                Tek başına test çöz
               </Link>
             </div>
 

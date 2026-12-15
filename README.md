@@ -56,7 +56,10 @@ Kurulum tek komuta indirildi: `bun run db:setup`
      RLS politikaları (anon yalnızca lobi/skor okur; puanlama sunucuda),
      `players` + `game_sessions` için Realtime yayını, `quiz-assets` Storage bucket'ı,
    - `supabase/accounts.sql` → `accounts` tablosu ve `players.account_id`,
-   - `supabase/custom-games.sql` → `custom_games` tablosu.
+      - `supabase/custom-games.sql` → `custom_games` tablosu,
+   - `supabase/learning.sql` → hesap rolleri (`student`/`teacher`/`admin`) ve tek başına
+     çözülen testlerin kaydı (`solo_results`).
+
    Sonunda tablo, RLS, Realtime ve bucket için kontrol listesi basar.
 4. Yalnızca bağlantıyı denemek için: `bun run db:check`
    (`bun run db:setup -- --check` ile aynı). Adresi komuttan vermek için:
@@ -65,8 +68,19 @@ Kurulum tek komuta indirildi: `bun run db:setup`
    `SUPABASE_SERVICE_ROLE_KEY` değerlerini `.env` dosyasına yaz (Realtime ve görsel yükleme için).
    Bu üç değer yoksa oyun bellek içi demo modunda çalışır.
 
-Betik tekrar çalıştırılabilir: tüm SQL dosyaları `if not exists` ile yazıldığı için
-mevcut veriyi silmez.
+Betik tekrar çalıştırılabilir: tüm SQL dosyaları `if not exists` ile yazıldığı için
+mevcut veriyi silmez.
+
+### 2. Roller ve yönetici paneli
+
+- Öğrenci kaydı: `/kayit`, öğretmen kaydı: `/ogretmen-kayit`, giriş: `/giris`.
+- Sıralama `/siralama` sayfasında yalnızca takma ad, puan ve yıldız görünür.
+- Tek başına testler `/testler` sayfasından açılır. Her test ilk çözümde puan verir; tekrar
+  çözüm yalnızca yıldızı yükseltir.
+- Yönetici paneli `/admin` sayfasındadır. E-postası `ADMIN_EMAILS` ortam değişkenindeki
+  listede olan hesap yönetici sayılır (boşsa `admin@yorunge.local`). Bu e-postayla kayıt
+  olunca veya giriş yapınca rol otomatik `admin` olur.
+
 
 ### 2. CSV ile soru yükleme
 

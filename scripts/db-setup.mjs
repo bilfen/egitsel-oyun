@@ -19,6 +19,7 @@
  *   schema.sql       → tablolar, RLS, Realtime, storage bucket
  *   accounts.sql     → accounts tablosu + players.account_id
  *   custom-games.sql → custom_games tablosu (accounts'a bağlı)
+ *   learning.sql     → hesap rolleri + tek başına test kayıtları
  * Hepsi "if not exists" ile yazıldığı için betik tekrar çalıştırılabilir.
  */
 import { readFileSync } from 'node:fs';
@@ -36,6 +37,7 @@ const SQL_FILES = [
   { file: 'supabase/schema.sql', note: 'tablolar, RLS, Realtime, storage' },
   { file: 'supabase/accounts.sql', note: 'hesaplar ve oyuncu-hesap bağlantısı' },
   { file: 'supabase/custom-games.sql', note: 'kullanıcı HTML oyunları' },
+  { file: 'supabase/learning.sql', note: 'hesap rolleri ve tek başına test kayıtları' },
 ];
 
 const HELP = `Supabase şema kurulumu
