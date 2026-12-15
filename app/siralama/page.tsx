@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { SiteHeader } from '@/components/ui/SiteHeader';
-import { getAccount, getLeaderboard } from '@/lib/accountStore';
+import { getLeaderboard } from '@/lib/accountStore';
 import { currentAccountId } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +11,7 @@ function starText(stars: number): string {
 }
 
 export default async function LeaderboardPage() {
-  const entries = await getLeaderboard();
-  const accountId = currentAccountId();
-  const me = accountId ? await getAccount(accountId) : null;
+  const entries = await getLeaderboard(currentAccountId());
 
   return (
     <div className="min-h-dvh">
@@ -48,9 +46,7 @@ export default async function LeaderboardPage() {
                 </thead>
                 <tbody>
                   {entries.map((entry) => {
-                    const isMe = Boolean(
-                      me && me.role === 'student' && me.displayName === entry.nickname,
-                    );
+                    const isMe = entry.isMe;
                     return (
                       <tr
                         key={`${entry.rank}-${entry.nickname}`}

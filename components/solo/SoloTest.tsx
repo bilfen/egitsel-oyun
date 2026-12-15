@@ -24,7 +24,6 @@ interface SoloResult {
   total: number;
   firstSolve: boolean;
   earned: number;
-  attemptScore: number;
   earnedStars: number;
   bestStars: number;
   starsImproved: boolean;

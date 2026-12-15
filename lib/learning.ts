@@ -39,8 +39,6 @@ export interface SoloOutcome {
   firstSolve: boolean;
   /** Bu denemede eklenen puan. Tekrar çözümde 0. */
   earned: number;
-  /** Bu denemenin puanı (puanlama yoksa 0). */
-  attemptScore: number;
   /** Yıldız olarak hak edilen. */
   earnedStars: number;
   /** Testin kayıtlı en yüksek yıldızı. */
@@ -148,7 +146,6 @@ export async function recordSoloResult(input: {
   return {
     firstSolve,
     earned: firstSolve ? attemptScore : 0,
-    attemptScore,
     earnedStars,
     bestStars,
     starsImproved: !firstSolve && earnedStars > previous!.stars,

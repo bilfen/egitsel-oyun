@@ -90,6 +90,12 @@ function memoryFindByEmail(email: string): MemoryAccount | undefined {
   return undefined;
 }
 
+/** Şifre özeti hiçbir zaman dışarı çıkmaz. */
+function toPublic(account: MemoryAccount): Account {
+  const { passwordHash: _hidden, ...safe } = account;
+  return safe;
+}
+
 /* ========================================================================== */
 /*  Genel işlemler                                                             */
 /* ========================================================================== */
@@ -116,8 +122,7 @@ export async function createAccount(
       passwordHash: hashPassword(password),
     };
     memoryAccounts().set(account.id, account);
-    const { passwordHash: _hidden, ...safe } = account;
-    return safe;
+    return toPublic(account);
   }
 
   try {
@@ -139,8 +144,7 @@ export async function loginAccount(email: string, password: string): Promise<Acc
   if (!isDatabaseConfigured()) {
     const account = memoryFindByEmail(email);
     if (!account || !verifyPassword(password, account.passwordHash)) return null;
-    const { passwordHash: _hidden, ...safe } = account;
-    return safe;
+    return toPublic(account);
   }
 
   const rows = (await sqlClient()`
@@ -162,9 +166,7 @@ export async function loginAccount(email: string, password: string): Promise<Acc
 export async function getAccount(accountId: string): Promise<Account | null> {
   if (!isDatabaseConfigured()) {
     const account = memoryAccounts().get(accountId);
-    if (!account) return null;
-    const { passwordHash: _hidden, ...safe } = account;
-    return safe;
+    return account ? toPublic(account) : null;
   }
   const rows = (await sqlClient()`
     select id, email, display_name, role, custom_skin, created_at
@@ -246,20 +248,21 @@ export interface LeaderboardEntry {
   points: number;
   stars: number;
   testsSolved: number;
-  isMe?: boolean;
+  /** Sıralamayı isteyen öğrencinin kendi satırı mı? */
+  isMe: boolean;
 }
 
 /**
  * Öğrenci sıralaması. Yalnızca takma ad, puan ve yıldız döner; e-posta ve
  * gerçek ad hiçbir zaman bu listeye girmez.
  */
-export async function getLeaderboard(limit = 50): Promise<LeaderboardEntry[]> {
-  const accounts = await listAccounts();
-  const students = accounts.filter((account) => account.role === 'student');
-  const rows: Array<Omit<LeaderboardEntry, 'rank'>> = [];
+export async function getLeaderboard(viewerId: string | null, limit = 50): Promise<LeaderboardEntry[]> {
+  const students = (await listAccounts()).filter((account) => account.role === 'student');
+  const rows: Array<Omit<LeaderboardEntry, 'rank' | 'isMe'> & { accountId: string }> = [];
   for (const account of students) {
     const totals = await getLearnerTotals(account.id);
     rows.push({
+      accountId: account.id,
       nickname: account.displayName,
       points: totals.points,
       stars: totals.stars,
@@ -272,15 +275,18 @@ export async function getLeaderboard(limit = 50): Promise<LeaderboardEntry[]> {
       b.stars - a.stars ||
       a.nickname.localeCompare(b.nickname, 'tr'),
   );
-  return rows.slice(0, limit).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  return rows
+    .slice(0, limit)
+    .map(({ accountId, ...entry }, index) => ({
+      ...entry,
+      rank: index + 1,
+      isMe: accountId === viewerId,
+    }));
 }
 
 export async function listAccounts(): Promise<Account[]> {
   if (!isDatabaseConfigured()) {
-    return Array.from(memoryAccounts().values()).map((account) => {
-      const { passwordHash: _hidden, ...safe } = account;
-      return safe;
-    });
+    return Array.from(memoryAccounts().values()).map(toPublic);
   }
   const rows = (await sqlClient()`
     select id, email, display_name, role, custom_skin, created_at
