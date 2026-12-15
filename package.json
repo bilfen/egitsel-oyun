@@ -11,15 +11,12 @@
     "public": "bash scripts/public.sh",
     "db:setup": "bun scripts/db-setup.mjs",
     "db:check": "bun scripts/db-setup.mjs --check"
-
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",
     "@react-three/fiber": "^8.17.10",
     "@supabase/supabase-js": "^2.45.4",
-    "mammoth": "^1.8.0",
     "next": "14.2.15",
-    "pdfjs-dist": "4.6.82",
     "postgres": "^4.1.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",

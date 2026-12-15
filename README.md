@@ -1,20 +1,19 @@
-# Tübitak — 3D Eğitim Yarışması Platformu
+# Tübitak — Yerli ve Millî 3D Eğitim Yarışması Platformu
 
-Öğretmenlerin yapay zekâ ile Soru ürettiği, öğrencilerin 6 haneli PIN ile lobiye girip
-Blooket tarzı karakterlerle **3D Kule Tırmanışı / Uzay Yarışı / Kale Savunması** modlarında
-yarıştığı web platformu. Puanlama tamamen **bilgi + hız + seri** odaklıdır; şans faktörü yoktur.
+Öğretmenlerin soruları **CSV dosyasıyla** tek seferde yükleyip yarışma hazırladığı,
+öğrencilerin 6 haneli PIN ile lobiye girip **3D Kule Tırmanışı / Uzay Yarışı / Kale Savunması**
+modlarında yarıştığı web platformu. Puanlama tamamen **bilgi + hız + seri** odaklıdır; şans faktörü yoktur.
+Kahoot tarzı renkli cevaplar, millî kırmızı-altın-turkuaz tema.
 
 ## Klasör yapısı
 
 ```
 app/
   page.tsx                      Ana sayfa
-  teacher/page.tsx              Öğretmen paneli (AI soru üretici + soru editörü)
+  teacher/page.tsx              Öğretmen paneli (CSV içe aktarma + soru editörü)
   host/[pin]/page.tsx           Ev sahibi ekranı (lobi, soru kontrolü, podyum)
   play/page.tsx                 PIN + takma ad + skin seçimi
   play/[pin]/page.tsx           Öğrenci oyun ekranı
-  api/ai/questions/route.ts     LLM ile soru üretimi (OpenAI uyumlu)
-  api/ai/image/route.ts         Pro: AI görsel üretimi (yetki kontrolü sunucuda)
   api/quizzes/route.ts          Test kaydı + 6 haneli PIN ile oturum açma
   api/games/[pin]/route.ts      Durum (GET) + join/start/next/finish/answer (POST)
 components/
@@ -25,7 +24,7 @@ lib/
   types.ts skins.ts scoring.ts  Tipler, karakter havuzu, puanlama
   store.ts                      Supabase / bellek içi demo deposu
   game.ts useGameState.ts       Durum üretimi ve canlı yenileme
-  ai.ts extractText.ts          AI istemcisi, PDF/DOCX/TXT metin çıkarma
+  csv.ts                        CSV soru içe aktarma, şablon ve ayrıştırma
 supabase/schema.sql             Tablolar, RLS, Realtime, Storage bucket
 .env.example                    Ortam değişkenleri şablonu
 ```
@@ -67,15 +66,22 @@ Kurulum tek komuta indirildi: `bun run db:setup`
 Betik tekrar çalıştırılabilir: tüm SQL dosyaları `if not exists` ile yazıldığı için
 mevcut veriyi silmez.
 
-### 2. Yapay zekâ
+### 2. CSV ile soru yükleme
 
-`.env` içinde `AI_API_KEY`, `AI_BASE_URL` ve `AI_TEXT_MODEL` ayarla. OpenAI uyumlu her
-sağlayıcı çalışır (OpenAI, Gemini OpenAI-compat uç noktası, Z.ai/GLM, OpenRouter).
-`AI_IMAGE_MODEL` yalnızca Pro görsel üretimi için gerekir.
+Öğretmen panelinde **Şablon İndir** ile örnek dosyayı al, **CSV İçe Aktar** ile yükle.
+Sütun sırası serbest; ayırıcı `;`, `,` veya sekme olabilir. Başlıklar Türkçe veya İngilizce:
+
+`Soru;A;B;C;D;Doğru;Bilgi kartı;İpucu;Süre`
+
+- **Doğru**: A/B/C/D, 1-4 veya seçeneğin tam metni.
+- **Süre**: 5–120 saniye (boşsa 20).
+- **Bilgi kartı** ve **İpucu** isteğe bağlıdır.
+- Hatalı satırlar atlanır; kaç satır yüklendiği ve hata nedenleri ekranda yazar.
+- Tek seferde en fazla 60 soru tutulur.
 
 ### 3. Akış
 
-1. `/teacher` → konu veya PDF/DOCX/TXT yükle → **Soruları Üret** → düzenle → **Oyunu Başlat**.
+1. `/teacher` → **CSV İçe Aktar** veya soruları elle yaz → doğrula → **Oyunu Başlat**.
 2. Ekranda çıkan 6 haneli PIN'i öğrencilere ver; onlar `/play` adresinden katılır.
 3. Lobide karakterler görünür → **Oyunu Başlat** → her sorudan sonra **Sonraki Soru**.
 4. Son sorudan sonra ilk 3, 3D podyumda konfetiyle gösterilir.

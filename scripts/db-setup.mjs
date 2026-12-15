@@ -246,9 +246,6 @@ try {
       console.log(`\nUyarı: ${missingEnv.join(', ')} henüz dolu değil.`);
       console.log('Realtime ve dosya yükleme için Supabase → Project Settings → API ekranından ekleyin.');
     }
-    if (!process.env.AI_API_KEY) {
-      console.log('Not: AI_API_KEY yok — hazır oyun kütüphanesi AI olmadan çalışır.');
-    }
     if (missing.length > 0) {
       failed = true;
       console.error('\nHATA: beklenen tablolar eksik. Yukarıdaki dosya hatalarını kontrol edin.');

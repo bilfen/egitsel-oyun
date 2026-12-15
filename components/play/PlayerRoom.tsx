@@ -17,6 +17,9 @@ interface StoredPlayer {
   skin: string;
 }
 
+/** Kahoot tarzı dört cevap rengi: A kırmızı, B mavi, C altın, D yeşil. */
+const ANSWER_TONES = ['bg-answer-a', 'bg-answer-b', 'bg-answer-c', 'bg-answer-d'];
+
 export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string }) {
   const [stored, setStored] = useState<StoredPlayer | null>(null);
   const [checked, setChecked] = useState(false);
@@ -463,17 +466,19 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
 
                 const isEliminated = Boolean(hint?.eliminated.includes(index)) && !answered;
 
-                let style = 'border-white/10 bg-space-900/50 text-white/80 hover:border-white/30';
+                // Kahoot tarzı dört renkli cevap düğmesi: A kırmızı, B mavi, C altın, D yeşil.
+                const tone = ANSWER_TONES[index] ?? ANSWER_TONES[0];
+                let style = `${tone} border-white/25 shadow-[0_4px_0_rgba(26,2,7,0.45)] hover:brightness-110`;
                 if (isEliminated) {
-                  style = 'border-white/5 bg-space-900/20 text-white/25 line-through';
+                  style = 'border-white/10 bg-white/10 text-white/35 line-through opacity-60';
                 }
                 if (answered) {
                   if (isCorrectOption) {
-                    style = 'border-neon-lime/70 bg-neon-lime/15 text-neon-lime font-bold';
+                    style = `${tone} border-white font-bold ring-4 ring-white/70`;
                   } else if (isChosen) {
-                    style = 'border-neon-pink/70 bg-neon-pink/15 text-neon-pink';
+                    style = `${tone} border-neon-pink/80 opacity-80 ring-2 ring-neon-pink`;
                   } else {
-                    style = 'border-white/10 bg-space-900/30 text-white/40';
+                    style = `${tone} border-white/10 opacity-35`;
                   }
                 }
 
@@ -483,17 +488,19 @@ export function PlayerRoom({ pin, hostToken }: { pin: string; hostToken?: string
                     type="button"
                     disabled={answered || sending || remaining === 0 || isEliminated}
                     onClick={() => void submitAnswer(index)}
-                    className={`rounded-xl border px-3.5 py-3 text-left text-sm transition ${style}`}
+                    className={`flex w-full items-start gap-2 rounded-2xl border-2 px-3.5 py-3 text-left text-sm font-bold text-white transition ${style}`}
                   >
-                    <span className="mr-2 text-[11px] font-black text-white/40">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/25 text-[11px] font-black text-white">
                       {['A', 'B', 'C', 'D'][index]}
                     </span>
-                    {option}
-                    {sending && isChosen && (
-                      <span className="ml-2 text-[11px] font-semibold text-white/45">
-                        gönderiliyor…
-                      </span>
-                    )}
+                    <span className="min-w-0 flex-1">
+                      {option}
+                      {sending && isChosen && (
+                        <span className="ml-2 text-[11px] font-semibold text-white/70">
+                          gönderiliyor…
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               })}

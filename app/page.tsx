@@ -13,8 +13,8 @@ const MODES = [
     title: 'Kule Tırmanışı',
     description:
       'Her doğru cevap ve hız, karakterini bir basamak yukarı taşır. Zirveye en hızlı ve doğru bilen ulaşır.',
-    accent: 'from-neon-cyan/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-cyan/40',
+    accent: 'from-neon-amber/25 via-transparent to-transparent',
+    ring: 'group-hover:border-neon-amber/60',
   },
   {
     key: 'race' as const,
@@ -23,8 +23,8 @@ const MODES = [
     title: 'Uzay Yarışı',
     description:
       'Doğru cevap sabit hız takviyesi verir, yanlış cevap yavaşlatır. Pistte bilgi konuşur.',
-    accent: 'from-neon-pink/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-pink/40',
+    accent: 'from-neon-cyan/25 via-transparent to-transparent',
+    ring: 'group-hover:border-neon-cyan/60',
   },
   {
     key: 'defense' as const,
@@ -34,20 +34,20 @@ const MODES = [
     description:
       'Doğru cevaplarla kendi adandaki kale bloklarını yükselt, en güçlü savunmayı kur.',
     accent: 'from-neon-lime/25 via-transparent to-transparent',
-    ring: 'group-hover:border-neon-lime/40',
+    ring: 'group-hover:border-neon-lime/60',
   },
 ];
 
 const STEPS = [
   {
     step: '1',
-    title: 'Konuyu gir',
-    text: 'Ders, konu veya PDF/DOCX dokümanı yükle. Hazır kütüphaneden oyun da seçebilirsin.',
+    title: 'Sorularını hazırla',
+    text: 'CSV dosyanı tek seferde yükle ya da soruları elle yaz. Hazır kütüphaneden bir oyun da seçebilirsin.',
   },
   {
     step: '2',
-    title: 'Soruları onayla',
-    text: 'Yapay zekâ soruları üretir, sen düzenlersin. Her sorunun süresi ve doğru cevabı sende.',
+    title: 'Düzenle ve doğrula',
+    text: 'Her sorunun doğru cevabını, süresini, bilgi kartını ve ipucunu tek ekranda kontrol et.',
   },
   {
     step: '3',
@@ -94,19 +94,19 @@ export default function HomePage() {
         <section className="grid items-center gap-10 pt-12 lg:grid-cols-[1.02fr_0.98fr] lg:pt-16">
           <div className="animate-fade-up">
             <span className="eyebrow">
-              <span className="h-1.5 w-1.5 rounded-full bg-neon-cyan shadow-[0_0_12px_2px_rgba(55,213,255,0.7)]" />
-              Yapay zekâ destekli soru üretimi
+              <span className="h-1.5 w-1.5 rounded-full bg-neon-amber shadow-[0_0_12px_2px_rgba(255,200,0,0.7)]" />
+              Yerli ve millî eğitsel oyun platformu
             </span>
 
-            <h1 className="mt-5 text-[2.6rem] font-extrabold leading-[1.05] tracking-tightest text-white sm:text-6xl">
+            <h1 className="mt-5 text-[2.6rem] font-black leading-[1.05] tracking-tightest text-white sm:text-6xl">
               Sınıfın bilgi yarışması,
-              <span className="block bg-gradient-to-r from-neon-cyan via-[#9fd8ff] to-neon-violet bg-clip-text text-transparent">
+              <span className="block bg-gradient-to-r from-neon-amber via-[#ffe98a] to-neon-cyan bg-clip-text text-transparent">
                 gerçek zamanlı 3D sahnede
               </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/60">
-              Öğretmen konuyu veya dokümanı yükler, yapay zekâ soruları hazırlar. Öğrenciler PIN ile
+            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/75">
+              Öğretmen sorularını CSV dosyasıyla dakikalar içinde yükler. Öğrenciler PIN ile
               lobiye girer, karakterini seçer ve kule tırmanışı, uzay yarışı ya da kale savunmasında
               yarışır. Puanlama sunucuda yapılır; sonuçlar anlık yayınlanır.
             </p>
@@ -124,7 +124,7 @@ export default function HomePage() {
               <TestGameButtons />
             </div>
 
-            <div className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-5">
+            <div className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-white/15 pt-5">
               <div>
                 <p className="stat-label">Oyun modu</p>
                 <p className="stat-value">3</p>
@@ -141,20 +141,20 @@ export default function HomePage() {
           </div>
 
           <div className="relative">
-            <div className="pointer-events-none absolute inset-0 rounded-[3rem] bg-[radial-gradient(circle_at_60%_40%,rgba(55,213,255,0.18),transparent_65%)] blur-2xl" />
-            <div className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#05070f]/80 shadow-raised">
-              <div className="flex items-center justify-between border-b border-white/8 px-4 py-2.5">
+            <div className="pointer-events-none absolute inset-0 rounded-[3rem] bg-[radial-gradient(circle_at_60%_40%,rgba(255,200,0,0.22),transparent_65%)] blur-2xl" />
+            <div className="relative overflow-hidden rounded-[1.75rem] border-2 border-white/15 bg-[#3a050e]/90 shadow-raised">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-white/20" />
-                  <span className="h-2 w-2 rounded-full bg-white/20" />
-                  <span className="h-2 w-2 rounded-full bg-white/20" />
+                  <span className="h-2 w-2 rounded-full bg-answer-a" />
+                  <span className="h-2 w-2 rounded-full bg-neon-amber" />
+                  <span className="h-2 w-2 rounded-full bg-answer-d" />
                 </div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-neon-amber/80">
                   Canlı sahne · WebGL
                 </span>
               </div>
               <HeroScene />
-              <div className="grid grid-cols-2 gap-2 border-t border-white/8 p-3">
+              <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3">
                 <div className="panel-flat">
                   <p className="stat-label">Sahne</p>
                   <p className="mt-1 text-sm font-semibold text-white">Lobi · Yarış · Podyum</p>
@@ -173,39 +173,36 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <span className="eyebrow">Oyun modları</span>
-              <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
                 Aynı sorular, üç farklı yarış
               </h2>
             </div>
-            <Link href="/oyunlar" className="text-xs font-semibold text-neon-cyan hover:underline">
+            <Link href="/oyunlar" className="text-xs font-bold text-neon-amber hover:underline">
               Hazır oyun kütüphanesi →
             </Link>
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {MODES.map((mode) => (
-              <article
-                key={mode.key}
-                className={`mode-tile group ${mode.ring} border-white/10`}
-              >
+              <article key={mode.key} className={`mode-tile group ${mode.ring} border-white/15`}>
                 <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${mode.accent} opacity-70`} />
                 <div className="relative">
                   <div className="flex items-center justify-between">
                     <span className="text-2xl">{mode.icon}</span>
-                    <span className="font-mono text-[11px] tracking-[0.3em] text-white/30">
+                    <span className="font-mono text-[11px] tracking-[0.3em] text-white/40">
                       {mode.index}
                     </span>
                   </div>
-                  <h3 className="mt-4 text-base font-bold text-white">{mode.title}</h3>
-                  <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-white/35">
+                  <h3 className="mt-4 text-base font-extrabold text-white">{mode.title}</h3>
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-neon-amber/80">
                     {GAME_MODE_LABELS[mode.key]}
                   </p>
-                  <p className="mt-3 text-[13px] leading-relaxed text-white/60">{mode.description}</p>
-                  <div className="mt-3 rounded-xl border border-white/10 bg-space-900/50 p-2.5">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-neon-cyan/80">
+                  <p className="mt-3 text-[13px] leading-relaxed text-white/70">{mode.description}</p>
+                  <div className="mt-3 rounded-xl border border-white/15 bg-space-900/50 p-2.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-neon-amber/85">
                       Öğretici kural
                     </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-white/65">
+                    <p className="mt-1 text-[12px] leading-relaxed text-white/75">
                       {MODE_GUIDE[mode.key].rule}
                     </p>
                   </div>
@@ -218,10 +215,10 @@ export default function HomePage() {
         {/* ------------------- Öğrenme katmanı (tüm modlarda) ------------------- */}
         <section className="mt-20">
           <span className="eyebrow">Kalıcı öğrenme</span>
-          <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
             Oyun değil, doğru cevaba götüren sistem
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">
             Üç mod aynı öğrenme katmanını kullanır. Öğrenci takıldığında yönlendirilir, cevaptan
             sonra nedenini okur, yanlışı oyunun sonunda yeniden görür.
           </p>
@@ -231,8 +228,8 @@ export default function HomePage() {
               <span className="text-xl" aria-hidden>
                 💡
               </span>
-              <h3 className="mt-3 text-base font-bold text-white">İpucu ile yönlendirme</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/55">
+              <h3 className="mt-3 text-base font-extrabold text-white">İpucu ile yönlendirme</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/70">
                 Emin olmayan öğrenci ipucu ister: iki yanlış şık elenir, kısa bir yol gösterilir.
                 Karşılığı {LEARNING.hintPenalty} puan; bilgi bedava değil, emekle gelir.
               </p>
@@ -241,16 +238,18 @@ export default function HomePage() {
               <span className="text-xl" aria-hidden>
                 📘
               </span>
-              <h3 className="mt-3 text-base font-bold text-white">Bilgi kartı ile pekiştirme</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/55">
+              <h3 className="mt-3 text-base font-extrabold text-white">Bilgi kartı ile pekiştirme</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/70">
                 Cevap verilince doğru şık ve kısa açıklaması görünür. Öğrenci sadece puanını değil,
                 konunun nedenini de okur.
               </p>
             </div>
             <div className="card">
-              <span className="text-xl" aria-hidden>🔁</span>
-              <h3 className="mt-3 text-base font-bold text-white">Tekrar turu ile kalıcılık</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/55">
+              <span className="text-xl" aria-hidden>
+                🔁
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-white">Tekrar turu ile kalıcılık</h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/70">
                 Yanlış cevaplanan sorular yeni bir turda yeniden gelir. Öğrenme karnesi her
                 öğrenciye kendi yanlışını ve doğrusunu gösterir.
               </p>
@@ -261,29 +260,31 @@ export default function HomePage() {
         {/* ---------------------------- Akış ---------------------------- */}
         <section className="mt-20">
           <span className="eyebrow">Nasıl çalışır</span>
-          <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">Üç adımda yayına hazır</h2>
+          <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
+            Üç adımda yayına hazır
+          </h2>
 
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {STEPS.map((item) => (
               <div key={item.step} className="card">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 font-mono text-sm font-bold text-neon-cyan">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#ffe066] bg-gradient-to-b from-[#ffd94d] to-[#f2b100] font-display text-sm font-black text-[#3d0712] shadow-[0_4px_0_#a97400]">
                   {item.step}
                 </span>
-                <h3 className="mt-4 text-base font-bold text-white">{item.title}</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/55">{item.text}</p>
+                <h3 className="mt-4 text-base font-extrabold text-white">{item.title}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-white/70">{item.text}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* ---------------------------- Kapanış ---------------------------- */}
-        <section className="mt-20 overflow-hidden rounded-3xl border border-white/10 bg-[linear-gradient(120deg,rgba(16,32,58,0.9),rgba(8,12,24,0.95))] p-8 shadow-panel sm:p-10">
+        <section className="mt-20 overflow-hidden rounded-3xl border-2 border-neon-amber/40 bg-[linear-gradient(120deg,rgba(143,14,31,0.92),rgba(58,5,14,0.96))] p-8 shadow-panel sm:p-10">
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="max-w-xl">
-              <h2 className="text-xl font-bold text-white sm:text-2xl">
+              <h2 className="text-xl font-extrabold text-white sm:text-2xl">
                 Sınıfta 5 dakikada kur, dersin sonunda sonuçları gör
               </h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/55">
+              <p className="mt-2 text-[13px] leading-relaxed text-white/75">
                 Puanlar yalnızca doğru cevap, seri ve cevaplama hızından gelir. Rastgele sandık, puan
                 çalma veya yer değiştirme yoktur; skor tablosu herkese açık ve aynı kurallarla işler.
               </p>
@@ -300,17 +301,17 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-white/10">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-white/35 sm:px-8">
+      <footer className="border-t border-white/15">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-white/50 sm:px-8">
           <span>TÜBİTAK 2204-B · Eğitsel Oyun Tasarımı · Next.js + React Three Fiber</span>
           <span className="flex items-center gap-4">
-            <Link href="/oyunlar" className="hover:text-white/70">
+            <Link href="/oyunlar" className="hover:text-neon-amber">
               Oyunlar
             </Link>
-            <Link href="/hesap" className="hover:text-white/70">
+            <Link href="/hesap" className="hover:text-neon-amber">
               Hesabım
             </Link>
-            <Link href="/teacher" className="hover:text-white/70">
+            <Link href="/teacher" className="hover:text-neon-amber">
               Öğretmen
             </Link>
           </span>
