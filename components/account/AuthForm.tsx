@@ -162,7 +162,7 @@ export function AuthForm({ kind }: AuthFormProps) {
       {needsNickname && (
         <div>
           <label className="label" htmlFor="auth-nickname">
-            Takma ad (nicname)
+            Takma ad (nickname)
           </label>
           <input
             id="auth-nickname"
